@@ -1,0 +1,39 @@
+Solo Violin, arco-normal (G3–C6, 30 chromatic notes) — assets/violin/ph_55.pcm to ph_84.pcm:
+Source: VSCO-2-CE (Versilian Studios Chamber Orchestra 2 Community Edition)
+URL: https://github.com/sgossner/VSCO-2-CE
+License: CC0 1.0 Universal (Public Domain Dedication) — https://creativecommons.org/publicdomain/zero/1.0/
+Modifications: Real bow-attack onset preserved (0–280 ms), pitch-centered sustain, 6th-order HPF + inter-harmonic bleed suppression, gentle studio warmth shelf, converted to 24 kHz mono PCM for Viorca.
+
+Intro music excerpt (res/raw/intro_vivaldi.ogg):
+Work: Antonio Vivaldi — The Four Seasons, Op. 8 No. 1 "Spring" (RV 269), mvt. 1 Allegro (opening phrase, 8.33 s).
+Performers: John Harrison (violin) with Wichita State University Chamber Players.
+Source: Wikimedia Commons — https://commons.wikimedia.org/wiki/File:Vivaldi_-_Four_Seasons_1_Spring_mvt_1_Allegro_-_John_Harrison_violin.oga
+License: CC BY-SA 4.0 — https://creativecommons.org/licenses/by-sa/4.0/
+Modifications & ShareAlike notice: Trimmed to 8.33 s, loudness-normalized, and faded in/out for Viorca. The adapted audio excerpt (res/raw/intro_vivaldi.ogg) is distributed under CC BY-SA 4.0.
+
+Solo-violin synced track (assets/tracks/bach_minuet1.ogg):
+Work: Johann Sebastian Bach — Partita No. 3 in E major (BWV 1006), 4. Menuet I (complete movement, A–A–B, 42 bars, 69.45 s).
+Performer: Vicond.
+Source: Wikimedia Commons — https://commons.wikimedia.org/wiki/File:Partita_No.3_J.S.Bach_(Minuet_1).ogg
+License: CC BY 3.0 — https://creativecommons.org/licenses/by/3.0/
+Modifications: DC-removed via 120 Hz high-pass filter, pitch-centered to A4=440 Hz, peak-normalized, encoded as 44.1 kHz stereo Ogg Vorbis with aligned note timestamps for Viorca.
+
+Classical score references (assets/eserler.json):
+- Bach BWV 1006 Menuet I: Bach-Gesellschaft Edition 1879 Band 27.1 / Mutopia Project (bwv-1006_4.ly).
+  License: CC BY-SA 4.0 — https://creativecommons.org/licenses/by-sa/4.0/
+- Vivaldi "Spring" mvt. 1 (841 notes, played via CC0 VSCO-2-CE violin bank — no third-party audio recording bundled):
+  Mutopia Project (VivaldiA/O8/spring/spring-lys/spring1.ly).
+  License: Public Domain.
+
+Turkish folk & makam symbolic notation data (assets/eserler.json, 93 entries from MTG/SymbTr):
+Source: MTG/SymbTr (Turkish Makam Music Symbolic Data Collection, Music Technology Group, Universitat Pompeu Fabra)
+URL: https://github.com/MTG/SymbTr
+License: CC BY-NC-SA 4.0 — https://creativecommons.org/licenses/by-nc-sa/4.0/
+Modifications & NonCommercial/ShareAlike notice: Symbolic MusicXML scores were converted, transposed/rounded to equal-temperament violin 1st-position fingering in assets/eserler.json. Viorca is distributed strictly free, ad-free, and non-commercially; the adapted symbolic score data derived from SymbTr remains under CC BY-NC-SA 4.0.
+
+Solo-violin synced tracks (assets/tracks/sari_gelin.ogg, eklemedir_koca_kavak.ogg, canakkale_icinde.ogg, uskudar_a_gider_iken.ogg, hekimoglu.ogg, and 12 bundled motif exercises motif_*.ogg):
+Works: Anonymous Turkish folk melodies and Public Domain classical motifs.
+Engine: Rendered as finished musical performances from Viorca symbolic scores using MuseScore Studio 4 (Muse Sounds — Muse Strings Violin 1 Solo), collapsed to direct mono (Mid), loudness-normalized, and encoded as 44.1 kHz Ogg Vorbis with aligned note timestamps (no isolated single-note sample redistribution).
+
+Repertoire copyright notes:
+All bundled folk melodies (Türkü / Zeybek) and classical works (Bach, Vivaldi) are anonymous/traditional or Public Domain compositions. Works by modern composers whose copyright term (< 70 years post mortem auctoris) has not expired are excluded.
