@@ -38,7 +38,9 @@ struct ScoreNote: Identifiable, Hashable {
 
         // Match Android Score.Note parsing: "SOL  ·  1 Geri" -> hand="SOL  ·  1", position="Geri"
         let dotRange = rawHand.range(of: "·")
-        let searchStart = dotRange.map { rawHand.index($0.upperBound, offsetBy: min(3, rawHand.distance(from: $0.upperBound, to: rawHand.endIndex))) } ?? rawHand.startIndex
+        let searchStart = dotRange.map {
+            rawHand.index($0.upperBound, offsetBy: min(3, rawHand.distance(from: $0.upperBound, to: rawHand.endIndex)))
+        } ?? rawHand.startIndex
         if let splitIdx = rawHand[searchStart...].firstIndex(of: " ") {
             self.hand = String(rawHand[..<splitIdx])
             self.position = String(rawHand[rawHand.index(after: splitIdx)...])
@@ -71,10 +73,20 @@ struct ScoreItem: Identifiable, Hashable {
     let audioAsset: String
     let noteTimes: [Double]?
     let length: Double
+    let slideDir: [Int]
+    let bowMarks: [Character?]
 
     var isLesson: Bool {
         group.hasPrefix("1.") || group.hasPrefix("2.") || group.hasPrefix("3.")
             || group.hasPrefix("4.") || group.hasPrefix("5.") || group.hasPrefix("6")
+    }
+
+    var hasBundledAudio: Bool { !audioAsset.isEmpty }
+
+    var bundledAudioStem: String {
+        guard !audioAsset.isEmpty else { return "" }
+        let file = (audioAsset as NSString).lastPathComponent
+        return (file as NSString).deletingPathExtension
     }
 
     init(
@@ -98,6 +110,58 @@ struct ScoreItem: Identifiable, Hashable {
         } else {
             self.length = 0
         }
+
+        // Exact slide/slur detection from Android Score.java#L50-L74
+        var slides = [Int](repeating: 0, count: notes.count)
+        let isDrill = title.contains("alıştırması") || title.contains("0–4 parmak")
+            || title.contains("Noktalı") || group.hasPrefix("1.")
+            || group.hasPrefix("2.") || group.hasPrefix("3.")
+            || group.hasPrefix("4.") || group.hasPrefix("5.")
+        if !isDrill && notes.count > 1 {
+            for i in 1..<notes.count {
+                let prev = notes[i - 1], cur = notes[i]
+                if prev.midi <= 0 || cur.midi <= 0 || prev.midi == cur.midi { continue }
+                if cur.grace != 0 { continue }
+                if cur.stringName.isEmpty || cur.stringName != prev.stringName { continue }
+                let diff = cur.midi - prev.midi
+                if abs(diff) > 3 { continue }
+                if cur.finger == "0" {
+                    if prev.finger == "1" {
+                        slides[i] = -1
+                    }
+                    continue
+                }
+                let longOrVib = cur.beats >= 1.5 || cur.mark == "Titret"
+                if !longOrVib && cur.beats < 1.0 { continue }
+                if i >= 2 && slides[i - 1] != 0 && !longOrVib { continue }
+                slides[i] = diff > 0 ? 1 : -1
+            }
+        }
+        self.slideDir = slides
+
+        // Bow marks matching Android SheetView.syncMetrics()
+        var bows = [Character?](repeating: nil, count: notes.count)
+        var downBow = true
+        for i in 0..<notes.count {
+            if notes[i].midi == 0 {
+                bows[i] = nil
+                downBow = true
+            } else if i > 0 && slides[i] != 0 {
+                bows[i] = nil
+            } else {
+                bows[i] = downBow ? "Π" : "V"
+                downBow.toggle()
+            }
+        }
+        self.bowMarks = bows
+    }
+
+    func slideDirection(_ i: Int) -> Int {
+        (i >= 0 && i < slideDir.count) ? slideDir[i] : 0
+    }
+
+    func bowMark(_ i: Int) -> Character? {
+        (i >= 0 && i < bowMarks.count) ? bowMarks[i] : nil
     }
 
     func noteIndex(at beat: Double) -> Int {
@@ -115,6 +179,64 @@ struct ScoreItem: Identifiable, Hashable {
         return max(0, min(notes.count - 1, lo - 1))
     }
 
+    // Exact binary-search interpolation from Score.java#L78-L108
+    func beatAtSeconds(_ sec: Double, times: [Double]?) -> Double {
+        guard let times, times.count == notes.count + 1, !notes.isEmpty else { return 0 }
+        if sec <= times[0] { return 0 }
+        let last = notes.count
+        if sec >= times[last] { return length }
+        var lo = 0
+        var hi = last
+        while lo + 1 < hi {
+            let m = (lo + hi) / 2
+            if times[m] <= sec { lo = m } else { hi = m }
+        }
+        let span = max(1e-4, times[lo + 1] - times[lo])
+        let frac = max(0.0, min(1.0, (sec - times[lo]) / span))
+        return notes[lo].start + frac * notes[lo].beats
+    }
+
+    func secondsAtBeat(_ beat: Double, times: [Double]?) -> Double {
+        guard let times, times.count == notes.count + 1, !notes.isEmpty else { return 0 }
+        if beat <= 0 { return times[0] }
+        if beat >= length { return times[notes.count] }
+        let i = max(0, min(notes.count - 1, noteIndex(at: beat)))
+        let frac = max(0.0, min(1.0, (beat - notes[i].start) / max(1e-4, notes[i].beats)))
+        return times[i] + frac * (times[i + 1] - times[i])
+    }
+
+    /// Exact port of Android Score.rowStarts(maxCols) — avoids splitting a slide pair across rows.
+    func rowStarts(maxCols: Int) -> [Int] {
+        let n = notes.count
+        let cap = max(2, maxCols)
+        var starts: [Int] = []
+        var pos = 0
+        while pos < n {
+            starts.append(pos)
+            var end = min(n, pos + cap)
+            if end < n && slideDirection(end) != 0 {
+                var cut = end - 1
+                while cut > pos && slideDirection(cut) != 0 { cut -= 1 }
+                if cut > pos { end = cut }
+            }
+            pos = end
+        }
+        starts.append(n)
+        return starts
+    }
+
+    static func rowOf(rows: [Int], idx: Int) -> Int {
+        let lastRow = max(0, rows.count - 2)
+        if idx <= 0 { return 0 }
+        var lo = 0
+        var hi = lastRow
+        while lo < hi {
+            let m = (lo + hi + 1) >> 1
+            if rows[m] <= idx { lo = m } else { hi = m - 1 }
+        }
+        return lo
+    }
+
     static func formatBeats(_ beats: Double) -> String {
         let r100 = Int((beats * 100.0).rounded())
         if r100 % 100 == 0 { return "\(r100 / 100)" }
@@ -125,7 +247,9 @@ struct ScoreItem: Identifiable, Hashable {
 
 enum ScoreLibrary {
     static func loadBundled() -> [ScoreItem] {
-        guard let url = Bundle.main.url(forResource: "eserler", withExtension: "json"),
+        let url = Bundle.main.url(forResource: "eserler", withExtension: "json")
+            ?? Bundle.main.url(forResource: "eserler", withExtension: "json", subdirectory: "Resources")
+        guard let url,
               let data = try? Data(contentsOf: url),
               let root = try? JSONSerialization.jsonObject(with: data) as? [[Any]] else {
             return []

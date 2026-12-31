@@ -67,6 +67,7 @@ struct ContentView: View {
                 GuideView(
                     songs: songs,
                     onBack: { activeRoute = nil },
+                    onOpenTuner: { activeRoute = .tuner },
                     onSelectSong: { song in
                         lastSong = song
                         activeRoute = .practice(song)

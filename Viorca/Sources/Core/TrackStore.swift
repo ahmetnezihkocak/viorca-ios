@@ -1,14 +1,15 @@
 import Foundation
 import AVFoundation
 
-/// On-demand GitHub Releases track manager — Swift port of Android `TrackStore.java`.
-/// Uses `.m4a` (AAC) assets for native iOS `AVAudioPlayer` compatibility alongside `_synced.json`.
+/// On-demand GitHub Releases + bundled `.m4a` real-violin track manager.
+/// Mirrors Android `TrackStore.java` byte-for-byte on `slugify` and `_synced.json` parsing.
 final class TrackStore: ObservableObject {
     static let defaultBaseURL = "https://github.com/ahmetnezihkocak/viorca-tracks/releases/download/tracks-v1/"
 
     @Published var isDownloading = false
     @Published var downloadProgress: Double = 0
     @Published var statusMessage = ""
+    @Published private(set) var isPlayingAudio = false
 
     private var player: AVAudioPlayer?
     private let fm = FileManager.default
@@ -57,6 +58,14 @@ final class TrackStore: ObservableObject {
         return dir
     }
 
+    func bundledAudioURL(for song: ScoreItem) -> URL? {
+        let stem = song.bundledAudioStem
+        guard !stem.isEmpty else { return nil }
+        return Bundle.main.url(forResource: stem, withExtension: "m4a", subdirectory: "tracks")
+            ?? Bundle.main.url(forResource: stem, withExtension: "m4a", subdirectory: "Resources/tracks")
+            ?? Bundle.main.url(forResource: stem, withExtension: "m4a")
+    }
+
     func audioURL(for song: ScoreItem) -> URL {
         tracksDirectory.appendingPathComponent("\(Self.slugify(song.title)).m4a")
     }
@@ -66,9 +75,41 @@ final class TrackStore: ObservableObject {
     }
 
     func isDownloaded(_ song: ScoreItem) -> Bool {
+        if song.hasBundledAudio { return false }
         let m4a = audioURL(for: song)
         let sync = syncURL(for: song)
         return fm.fileExists(atPath: m4a.path) && fm.fileExists(atPath: sync.path)
+    }
+
+    func hasRealViolin(_ song: ScoreItem) -> Bool {
+        if bundledAudioURL(for: song) != nil { return true }
+        return isDownloaded(song)
+    }
+
+    func loadNoteTimes(for song: ScoreItem) -> [Double]? {
+        if bundledAudioURL(for: song) != nil, let nt = song.noteTimes, nt.count == song.notes.count + 1 {
+            return nt
+        }
+        guard isDownloaded(song),
+              let data = try? Data(contentsOf: syncURL(for: song)),
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let raw = obj["noteTimes"] as? [Any],
+              raw.count == song.notes.count + 1 else {
+            return nil
+        }
+        var times: [Double] = []
+        times.reserveCapacity(raw.count)
+        var prev = -1.0
+        for item in raw {
+            let v: Double
+            if let n = item as? NSNumber { v = n.doubleValue }
+            else if let s = item as? String, let d = Double(s) { v = d }
+            else { return nil }
+            if v.isNaN || v.isInfinite || v < 0 || v < prev { return nil }
+            times.append(v)
+            prev = v
+        }
+        return (times.last ?? 0) > 0 ? times : nil
     }
 
     func downloadedCount(in songs: [ScoreItem]) -> Int {
@@ -140,7 +181,7 @@ final class TrackStore: ObservableObject {
 
             DispatchQueue.main.async {
                 self.downloadProgress = 0.35
-                self.statusMessage = "Keman kaydı (.m4a) indiriliyor…"
+                self.statusMessage = "Gerçek keman kaydı (.m4a) indiriliyor…"
             }
 
             URLSession.shared.dataTask(with: audioRemote) { audioData, audioResp, audioErr in
@@ -153,7 +194,7 @@ final class TrackStore: ObservableObject {
                         return
                     }
                     guard audioStatus == 200, let audioData, audioData.count > 1024 else {
-                        self.statusMessage = "iOS uyumlu .m4a kaydı bulunamadı (HTTP \(audioStatus)). Android .ogg dosyaları iOS tarafından doğrudan çalınamaz."
+                        self.statusMessage = "iOS uyumlu .m4a kaydı bulunamadı (HTTP \(audioStatus))."
                         completion(false, self.statusMessage)
                         return
                     }
@@ -173,20 +214,48 @@ final class TrackStore: ObservableObject {
         }.resume()
     }
 
-    func playDownloaded(song: ScoreItem) -> Bool {
-        let url = audioURL(for: song)
-        guard fm.fileExists(atPath: url.path) else { return false }
+    func playAudio(for song: ScoreItem, startSec: Double = 0, rate: Float = 1.0) -> Bool {
+        let url = bundledAudioURL(for: song) ?? (isDownloaded(song) ? audioURL(for: song) : nil)
+        guard let url else { return false }
         do {
-            player = try AVAudioPlayer(contentsOf: url)
-            player?.prepareToPlay()
-            player?.play()
+            try AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [.mixWithOthers])
+            try AVAudioSession.sharedInstance().setActive(true)
+            let p = try AVAudioPlayer(contentsOf: url)
+            p.enableRate = true
+            p.rate = max(0.5, min(2.0, rate))
+            p.prepareToPlay()
+            p.currentTime = max(0, min(p.duration, startSec))
+            p.play()
+            player = p
+            isPlayingAudio = true
             return true
         } catch {
+            isPlayingAudio = false
             return false
         }
     }
 
+    func currentTimeSeconds() -> Double {
+        guard let p = player else { return 0 }
+        if !p.isPlaying && isPlayingAudio && p.currentTime >= max(0, p.duration - 0.15) {
+            return p.duration
+        }
+        return p.currentTime
+    }
+
+    func isAudioFinished() -> Bool {
+        guard let p = player else { return false }
+        return !p.isPlaying && p.duration > 0 && p.currentTime >= max(0, p.duration - 0.2)
+    }
+
+    func pausePlayback() {
+        player?.pause()
+        isPlayingAudio = false
+    }
+
     func stopPlayback() {
         player?.stop()
+        player = nil
+        isPlayingAudio = false
     }
 }

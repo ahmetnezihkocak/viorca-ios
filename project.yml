@@ -26,6 +26,9 @@ targets:
       - path: Viorca/Resources/Images
         type: folder
         buildPhase: resources
+      - path: Viorca/Resources/tracks
+        type: folder
+        buildPhase: resources
     info:
       path: Viorca/Info.plist
       properties:
