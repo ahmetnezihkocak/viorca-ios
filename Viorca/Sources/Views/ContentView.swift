@@ -1,7 +1,6 @@
 import SwiftUI
 
 /// Exact Android navigation shell: Splash -> Home -> (Library / Guide / Tuner / Practice / About).
-/// No iOS TabView.
 struct ContentView: View {
     let songs: [ScoreItem]
     @EnvironmentObject private var progress: ProgressStore
@@ -65,29 +64,27 @@ struct ContentView: View {
                     onClose: { activeRoute = nil }
                 )
             case .guide:
-                VStack(spacing: 0) {
-                    HStack {
-                        LuthierButton(title: "Ana Ekran", systemImage: "chevron.left", style: .chip, fontSize: 12.5, height: 34) {
-                            activeRoute = nil
-                        }
-                        Spacer()
-                    }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 8)
-                    .background(ViorcaTheme.bg)
-
-                    GuideView(songs: songs) { song in
+                GuideView(
+                    songs: songs,
+                    onBack: { activeRoute = nil },
+                    onSelectSong: { song in
                         lastSong = song
                         activeRoute = .practice(song)
                     }
-                }
-                .background(ViorcaTheme.bg.ignoresSafeArea())
+                )
             case .tuner:
                 TunerView { activeRoute = nil }
             case .practice(let song):
-                SheetPracticeView(song: song) {
-                    activeRoute = nil
-                }
+                SheetPracticeView(
+                    song: song,
+                    songs: songs,
+                    onSelectSong: { next in
+                        lastSong = next
+                        activeRoute = .practice(next)
+                    },
+                    onOpenGuide: { activeRoute = .guide },
+                    onClose: { activeRoute = nil }
+                )
             }
         }
         .sheet(isPresented: $showAbout) {
