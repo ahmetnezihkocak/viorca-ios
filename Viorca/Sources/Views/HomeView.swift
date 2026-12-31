@@ -1,9 +1,11 @@
+import AVFoundation
 import SwiftUI
 
 /// Exact SwiftUI port of Android `HomeView.java` (no TabView, full-bleed 3D studio background, luthier plaques).
 struct HomeView: View {
     let songs: [ScoreItem]
     let currentSong: ScoreItem?
+    let lastModeRaw: Int
     let onOpenGuide: () -> Void
     let onContinue: () -> Void
     let onOpenLibrary: () -> Void
@@ -11,6 +13,7 @@ struct HomeView: View {
     let onOpenAbout: () -> Void
 
     @EnvironmentObject private var progress: ProgressStore
+    @EnvironmentObject private var trackStore: TrackStore
 
     var body: some View {
         GeometryReader { geo in
@@ -112,12 +115,15 @@ struct HomeView: View {
                                 .scaledToFill()
                                 .frame(width: wide ? 120 : 90, height: wide ? 74 : 58)
                                 .clipped()
-                                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                         }
+                        LoopVideoThumbView(videoName: "guide_posture_loop")
+                            .frame(width: wide ? 120 : 90, height: wide ? 74 : 58)
+                            .clipped()
                         RoundedRectangle(cornerRadius: 10, style: .continuous)
                             .stroke(ViorcaTheme.brass.opacity(0.72), lineWidth: 1.2)
                             .frame(width: wide ? 120 : 90, height: wide ? 74 : 58)
                     }
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
 
                     VStack(alignment: .leading, spacing: 3) {
                         Text("KEMAN REHBERİ")
@@ -143,21 +149,46 @@ struct HomeView: View {
     }
 
     private var continueCard: some View {
-        Button(action: onContinue) {
+        let isTuner = (lastModeRaw == 5)
+        let modeName: String = {
+            switch lastModeRaw {
+            case 1: return "AKIŞ"
+            case 2: return "DİNLE"
+            case 3: return "NOTA"
+            case 4: return "OKU"
+            case 5: return "AKORT"
+            default: return "ALIŞTIRMA"
+            }
+        }()
+        let kickerText = isTuner ? "SON BÖLÜM  ·  AKORT" : "SEÇİLİ PARÇA  ·  \(modeName)"
+        let titleText = isTuner ? "Boş tel akordu" : (currentSong?.title ?? "La teli · 0–4 parmak")
+        let audioBadge = (!isTuner && currentSong != nil && trackStore.hasRealViolin(currentSong!)) ? "  ·  ★ Gerçek keman" : ""
+        let progText: String = {
+            let todayMin = progress.todayMinutes
+            let streak = progress.streakDays
+            if todayMin > 0 || streak > 0 {
+                return "Bugün \(todayMin) dk" + (streak > 0 ? " · \(streak) gün seri" : "")
+            }
+            return ""
+        }()
+        let baseMeta = isTuner
+            ? "SOL · RE · LA · Mİ  ·  Canlı ibre"
+            : "\(currentSong?.group.isEmpty == false ? currentSong!.group : "Keman dersi")  ·  \(currentSong?.tempo ?? 60) BPM\(audioBadge)"
+        let subText = progText.isEmpty ? baseMeta : "\(baseMeta)  ·  \(progText)"
+
+        return Button(action: onContinue) {
             LuthierCard(featured: true, padding: 14) {
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("SEÇİLİ PARÇA  ·  ALIŞTIRMA")
+                        Text(kickerText)
                             .font(.system(size: 10, weight: .bold))
                             .tracking(1.0)
                             .foregroundColor(ViorcaTheme.gold)
-                        Text(currentSong?.title ?? "Boş tel alıştırması")
+                        Text(titleText)
                             .font(.system(size: 17, weight: .bold, design: .serif))
                             .foregroundColor(ViorcaTheme.ivory)
                             .lineLimit(1)
-                        let group = currentSong?.group ?? "Keman dersi"
-                        let bpm = currentSong?.tempo ?? 60
-                        Text("\(group)  ·  \(bpm) BPM")
+                        Text(subText)
                             .font(.system(size: 12))
                             .foregroundColor(ViorcaTheme.dim)
                             .lineLimit(1)
@@ -303,5 +334,64 @@ struct HomeView: View {
             }
             .buttonStyle(.plain)
         }
+    }
+}
+
+/// Hardware-accelerated muted looping MP4 thumbnail matching Android `HomeView.LoopVideoThumb`.
+private struct LoopVideoThumbView: UIViewRepresentable {
+    let videoName: String
+
+    func makeUIView(context: Context) -> PlayerContainerView {
+        let view = PlayerContainerView()
+        view.backgroundColor = .clear
+        view.isUserInteractionEnabled = false
+        view.alpha = 0
+
+        let candidates: [URL?] = [
+            Bundle.main.url(forResource: videoName, withExtension: "mp4", subdirectory: "media"),
+            Bundle.main.url(forResource: videoName, withExtension: "mp4", subdirectory: "Resources/media"),
+            Bundle.main.url(forResource: videoName, withExtension: "mp4")
+        ]
+        if let url = candidates.compactMap({ $0 }).first {
+            let item = AVPlayerItem(url: url)
+            let queue = AVQueuePlayer(playerItem: item)
+            queue.isMuted = true
+            queue.actionAtItemEnd = .none
+            let looper = AVPlayerLooper(player: queue, templateItem: item)
+            view.playerLayer.player = queue
+            view.playerLayer.videoGravity = .resizeAspectFill
+            context.coordinator.player = queue
+            context.coordinator.looper = looper
+            queue.play()
+            UIView.animate(withDuration: 0.25, delay: 0.12) {
+                view.alpha = 1
+            }
+        }
+        return view
+    }
+
+    func updateUIView(_ uiView: PlayerContainerView, context: Context) {
+        uiView.playerLayer.frame = uiView.bounds
+        context.coordinator.player?.play()
+    }
+
+    static func dismantleUIView(_ uiView: PlayerContainerView, coordinator: Coordinator) {
+        coordinator.player?.pause()
+        coordinator.looper?.disableLooping()
+        coordinator.looper = nil
+        coordinator.player = nil
+        uiView.playerLayer.player = nil
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    final class Coordinator {
+        var player: AVQueuePlayer?
+        var looper: AVPlayerLooper?
+    }
+
+    final class PlayerContainerView: UIView {
+        override class var layerClass: AnyClass { AVPlayerLayer.self }
+        var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
     }
 }

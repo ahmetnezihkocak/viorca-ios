@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 enum StudyMode: Int, CaseIterable, Identifiable {
     case practice = 0
@@ -43,6 +44,8 @@ enum SheetStyle: Int, CaseIterable, Identifiable {
 struct SheetPracticeView: View {
     let song: ScoreItem
     var songs: [ScoreItem] = []
+    var initialMode: StudyMode = .practice
+    var onModeChanged: ((StudyMode) -> Void)? = nil
     var onSelectSong: ((ScoreItem) -> Void)? = nil
     var onOpenGuide: (() -> Void)? = nil
     var onClose: (() -> Void)? = nil
@@ -55,6 +58,8 @@ struct SheetPracticeView: View {
     @EnvironmentObject private var recorder: SelfRecorderEngine
     @EnvironmentObject private var violin: ViolinSamplerEngine
     @EnvironmentObject private var trackStore: TrackStore
+    @EnvironmentObject private var piano: PianoEngine
+    @EnvironmentObject private var introPlayer: IntroAudioPlayer
 
     // Persisted settings matching Android SharedPreferences
     @AppStorage("viorca_showNotes") private var showNotes = true
@@ -69,6 +74,7 @@ struct SheetPracticeView: View {
     @AppStorage("viorca_guideAudioOn") private var guideAudioOn = true
     @AppStorage("viorca_sheetStyle") private var sheetStyleRaw = 0
     @AppStorage("viorca_useRealViolin") private var useRealViolin = true
+    @AppStorage("viorca_pianoMode") private var pianoModeRaw = 0
     @AppStorage("viorca_autoScrollSpeed") private var autoScrollSpeed = 1.0
 
     @State private var studyMode: StudyMode = .practice
@@ -88,6 +94,9 @@ struct SheetPracticeView: View {
     @State private var droneMidi: Int? = nil
     @State private var activeSyncTimes: [Double]? = nil
     @State private var playingRealAudio = false
+    @State private var playingLocalAudio = false
+    @State private var playingPiano = false
+    @State private var showAudioImporter = false
 
     // Guided Coach + mistake tracking + A–B Loop
     @State private var coach = Coach()
@@ -122,15 +131,20 @@ struct SheetPracticeView: View {
     init(
         song: ScoreItem,
         songs: [ScoreItem] = [],
+        initialMode: StudyMode = .practice,
+        onModeChanged: ((StudyMode) -> Void)? = nil,
         onSelectSong: ((ScoreItem) -> Void)? = nil,
         onOpenGuide: (() -> Void)? = nil,
         onClose: (() -> Void)? = nil
     ) {
         self.song = song
         self.songs = songs
+        self.initialMode = initialMode
+        self.onModeChanged = onModeChanged
         self.onSelectSong = onSelectSong
         self.onOpenGuide = onOpenGuide
         self.onClose = onClose
+        _studyMode = State(initialValue: initialMode)
         let initialTempo = Double(max(35, min(180, song.tempo)))
         _tempo = State(initialValue: initialTempo)
         _activeTempoAnchor = State(initialValue: initialTempo)
@@ -166,7 +180,7 @@ struct SheetPracticeView: View {
                                     headerBar
                                     modeStrip
                                     if !isFullSheet && loopStart >= 0 { loopStrip }
-                                    if !isFullSheet && studyMode == .listen && !trackStore.hasRealViolin(song) { downloadStrip }
+                                    if !isFullSheet && studyMode == .listen && pianoModeRaw == 0 && !trackStore.hasLocalAudio(song) && !trackStore.hasRealViolin(song) { downloadStrip }
                                     Spacer()
                                     bannerView
                                     liveStatusStrip(activeNote: activeNote, beat: beat, activeIdx: activeIdx)
@@ -181,7 +195,7 @@ struct SheetPracticeView: View {
                             VStack(spacing: 7) {
                                 headerBar
                                 modeStrip
-                                if studyMode != .read && (studyMode == .listen || studyMode == .sheet) && !trackStore.hasRealViolin(song) {
+                                if studyMode != .read && (studyMode == .listen || studyMode == .sheet) && pianoModeRaw == 0 && !trackStore.hasLocalAudio(song) && !trackStore.hasRealViolin(song) {
                                     downloadStrip
                                 }
                                 if studyMode != .read && loopStart >= 0 {
@@ -258,10 +272,29 @@ struct SheetPracticeView: View {
                 onClose: { showSongPicker = false }
             )
         }
+        .fileImporter(isPresented: $showAudioImporter, allowedContentTypes: [.audio]) { result in
+            switch result {
+            case .success(let url):
+                switch trackStore.importLocalAudio(from: url, for: song) {
+                case .success:
+                    pianoModeRaw = 0
+                    resetPlayback()
+                    trackNotice = "Cihazdaki ses kaydı bu esere bağlandı."
+                case .failure(let err):
+                    trackNotice = "Ses dosyası eklenemedi: \(err.localizedDescription)"
+                }
+                showTrackNotice = true
+            case .failure(let err):
+                trackNotice = "Ses seçilemedi: \(err.localizedDescription)"
+                showTrackNotice = true
+            }
+        }
         .onChange(of: tempo) { newVal in
             metronome.updateTempo(newVal)
             if isPlaying {
-                if playingRealAudio {
+                if playingPiano {
+                    piano.updateTempo(newVal)
+                } else if playingRealAudio {
                     trackStore.setRate(Float(max(0.5, min(2.0, newVal / Double(song.tempo)))))
                 } else if let s = startDate {
                     currentBeat = min(song.length, currentBeat + Date().timeIntervalSince(s) * (activeTempoAnchor / 60.0))
@@ -296,9 +329,14 @@ struct SheetPracticeView: View {
                         .lineLimit(1)
                     let droneTag = droneMidi.flatMap { m in droneOptions.first { $0.1 == m }?.0 }.map { "  ·  Dem: \($0)" } ?? ""
                     let speedTag = String(format: "%.1f×", autoScrollSpeed).replacingOccurrences(of: ".", with: ",")
-                    let audioTag = (studyMode == .listen || studyMode == .sheet)
-                        ? (trackStore.hasRealViolin(song) && useRealViolin ? "  ·  ★ Gerçek keman" : "  ·  Sentez")
-                        : ""
+                    let audioTag: String = {
+                        guard studyMode == .listen || studyMode == .sheet else { return "" }
+                        if pianoModeRaw == 1 { return "  ·  Piyano eşliği" }
+                        if pianoModeRaw == 2 { return "  ·  Piyano + melodi" }
+                        if trackStore.hasLocalAudio(song) { return "  ·  Yerel kayıt" }
+                        if trackStore.hasRealViolin(song) && useRealViolin { return "  ·  ★ Gerçek keman" }
+                        return "  ·  Sentez"
+                    }()
                     let subText = studyMode == .read
                         ? "Serbest Okuma  ·  \(song.notes.count) nota  ·  Hız \(speedTag)\(droneTag)"
                         : "\(studyMode.label)  ·  \(Int(tempo)) BPM\(audioTag)\(droneTag)"
@@ -346,6 +384,7 @@ struct SheetPracticeView: View {
                     stopAudioOnly()
                     isAutoScrolling = false
                     studyMode = m
+                    onModeChanged?(m)
                 }
             }
         }
@@ -870,7 +909,14 @@ struct SheetPracticeView: View {
                     guidedIdx = song.noteIndex(at: sliderBeat)
                     lastTriggeredIdx = -1
                     if isPlaying {
-                        if playingRealAudio, let times = activeSyncTimes {
+                        if playingPiano {
+                            piano.seek(toBeat: sliderBeat)
+                        } else if playingLocalAudio {
+                            let dur = trackStore.durationSeconds()
+                            if dur > 0 && song.length > 0 {
+                                trackStore.seek(to: (sliderBeat / song.length) * dur)
+                            }
+                        } else if playingRealAudio, let times = activeSyncTimes {
                             trackStore.seek(to: song.secondsAtBeat(sliderBeat, times: times))
                         } else {
                             startDate = Date()
@@ -1034,12 +1080,31 @@ struct SheetPracticeView: View {
                     settingsSectionTitle(studyMode == .listen ? "DİNLEME KAYNAĞI" : "TAKİP KAYNAĞI")
                     VStack(spacing: 8) {
                         HStack(spacing: 6) {
+                            LuthierButton(title: "Keman", style: .chip, active: pianoModeRaw == 0, fullWidth: true, fontSize: 11.5, height: 36) { pianoModeRaw = 0 }
+                            LuthierButton(title: "Piyano eşliği", style: .chip, active: pianoModeRaw == 1, fullWidth: true, fontSize: 11.2, height: 36) { pianoModeRaw = 1 }
+                            LuthierButton(title: "Piyano+Melodi", style: .chip, active: pianoModeRaw == 2, fullWidth: true, fontSize: 11.0, height: 36) { pianoModeRaw = 2 }
+                        }
+                        HStack(spacing: 6) {
                             LuthierButton(title: "Mikrofon", style: .chip, active: !previewMode, fullWidth: true, fontSize: 12.5, height: 36) { previewMode = false }
                             LuthierButton(title: "İzleme", style: .chip, active: previewMode, fullWidth: true, fontSize: 12.5, height: 36) { previewMode = true }
                         }
                         HStack(spacing: 6) {
-                            LuthierButton(title: "Gerçek Keman (.m4a)", style: .chip, active: useRealViolin, fullWidth: true, fontSize: 11.5, height: 36) { useRealViolin = true }
-                            LuthierButton(title: "Solo Sentez", style: .chip, active: !useRealViolin, fullWidth: true, fontSize: 11.5, height: 36) { useRealViolin = false }
+                            LuthierButton(title: "Gerçek Keman (.m4a)", style: .chip, active: useRealViolin, fullWidth: true, fontSize: 11.5, height: 36) { useRealViolin = true; pianoModeRaw = 0 }
+                            LuthierButton(title: "Solo Sentez", style: .chip, active: !useRealViolin, fullWidth: true, fontSize: 11.5, height: 36) { useRealViolin = false; pianoModeRaw = 0 }
+                        }
+                        HStack(spacing: 6) {
+                            LuthierButton(title: "📁 Cihazdan ses seç…", style: .ebony, fullWidth: true, fontSize: 12, height: 38) {
+                                showSettings = false
+                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+                                    showAudioImporter = true
+                                }
+                            }
+                            if trackStore.hasLocalAudio(song) {
+                                LuthierButton(title: "✕ Kaldır", style: .chip, fontSize: 11.5, height: 38) {
+                                    trackStore.removeLocalAudio(for: song)
+                                    resetPlayback()
+                                }
+                            }
                         }
                         HStack(spacing: 6) {
                             LuthierButton(title: "Keman Sesi", style: .chip, active: guideAudioOn, fullWidth: true, fontSize: 12, height: 36) { guideAudioOn.toggle() }
@@ -1232,9 +1297,30 @@ struct SheetPracticeView: View {
 
     private func computeBeat(now: Date) -> Double {
         guard isPlaying else { return currentBeat }
-        if playingRealAudio, let times = activeSyncTimes {
+        if playingPiano {
+            let b = min(song.length, piano.currentBeat())
+            if hasLoop && b >= song.notes[loopEnd].start + song.notes[loopEnd].beats {
+                DispatchQueue.main.async { self.jumpTo(self.loopStart) }
+                return song.notes[loopStart].start
+            }
+            if !hasLoop && (piano.isFinished() || b >= song.length - 0.001) {
+                DispatchQueue.main.async {
+                    if self.isPlaying && self.playingPiano { self.finishRun() }
+                }
+            }
+            return b
+        }
+        if playingRealAudio {
             let sec = trackStore.currentTimeSeconds() + Double(syncOffsetMs) / 1000.0
-            let b = min(song.length, song.beatAtSeconds(sec, times: times))
+            let b: Double
+            if playingLocalAudio {
+                let dur = max(0.1, trackStore.durationSeconds())
+                b = min(song.length, max(0, (sec / dur) * song.length))
+            } else if let times = activeSyncTimes {
+                b = min(song.length, song.beatAtSeconds(sec, times: times))
+            } else {
+                b = currentBeat
+            }
             if hasLoop && b >= song.notes[loopEnd].start + song.notes[loopEnd].beats {
                 DispatchQueue.main.async { self.jumpTo(self.loopStart) }
                 return song.notes[loopStart].start
@@ -1282,14 +1368,14 @@ struct SheetPracticeView: View {
         }
         lastTriggeredIdx = idx
         let note = song.notes[idx]
-        if !playingRealAudio && guideAudioOn && !note.isRest && studyMode != .read {
+        if !playingRealAudio && !playingPiano && guideAudioOn && !note.isRest && studyMode != .read {
             let dur = max(0.25, note.beats * (60.0 / tempo))
             violin.playNote(midi: note.midi, duration: dur)
         }
-        if !playingRealAudio && idx == song.notes.count - 1 {
+        if !playingRealAudio && !playingPiano && idx == song.notes.count - 1 {
             let delay = max(0.3, note.beats * (60.0 / tempo))
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
-                if isPlaying && !playingRealAudio && lastTriggeredIdx == idx { finishRun() }
+                if isPlaying && !playingRealAudio && !playingPiano && lastTriggeredIdx == idx { finishRun() }
             }
         }
     }
@@ -1336,7 +1422,10 @@ struct SheetPracticeView: View {
 
     private func togglePlayback() {
         if isPlaying {
-            if playingRealAudio {
+            if playingPiano {
+                currentBeat = computeBeat(now: Date())
+                piano.stop()
+            } else if playingRealAudio {
                 currentBeat = computeBeat(now: Date())
                 trackStore.pausePlayback()
             } else if let s = startDate {
@@ -1353,6 +1442,7 @@ struct SheetPracticeView: View {
     }
 
     private func beginPlaybackNow() {
+        introPlayer.stop()
         if currentBeat >= song.length {
             currentBeat = hasLoop ? song.notes[loopStart].start : 0
             guidedIdx = hasLoop ? loopStart : 0
@@ -1368,20 +1458,54 @@ struct SheetPracticeView: View {
         activeTempoAnchor = tempo
         if practiceStart == nil { practiceStart = Date() }
 
-        // Real violin `.m4a` playback in Listen / Sheet mode when available
-        if (studyMode == .listen || studyMode == .sheet) && useRealViolin && trackStore.hasRealViolin(song) {
-            let times = trackStore.loadNoteTimes(for: song)
-            activeSyncTimes = times
-            let startSec = times != nil ? song.secondsAtBeat(currentBeat, times: times) : 0
-            let rate = Float(max(0.5, min(2.0, tempo / Double(song.tempo))))
-            if trackStore.playAudio(for: song, startSec: startSec, rate: rate) {
-                playingRealAudio = true
-                isPlaying = true
-                if metronomeMode == 2 { metronome.start(bpm: tempo) }
-                return
+        if studyMode == .listen || studyMode == .sheet {
+            // 1. Piano accompaniment / piano+melody (exact Android Piano.java port)
+            if pianoModeRaw > 0 {
+                if piano.start(song: song, bpm: tempo, startBeat: currentBeat, includeMelody: pianoModeRaw == 2) {
+                    playingPiano = true
+                    playingRealAudio = false
+                    playingLocalAudio = false
+                    isPlaying = true
+                    if metronomeMode == 2 { metronome.start(bpm: tempo) }
+                    return
+                }
+            }
+            // 2. User-imported local audio file for this piece
+            if trackStore.hasLocalAudio(song) {
+                let rate = Float(max(0.5, min(2.0, tempo / Double(song.tempo))))
+                if trackStore.playAudio(for: song, startSec: 0, rate: rate, preferLocal: true) {
+                    let dur = trackStore.durationSeconds()
+                    if currentBeat > 0 && dur > 0 && song.length > 0 {
+                        trackStore.seek(to: (currentBeat / song.length) * dur)
+                    }
+                    activeSyncTimes = nil
+                    playingPiano = false
+                    playingLocalAudio = true
+                    playingRealAudio = true
+                    isPlaying = true
+                    if metronomeMode == 2 { metronome.start(bpm: tempo) }
+                    return
+                }
+            }
+            // 3. Bundled or GitHub-downloaded real violin `.m4a`
+            if useRealViolin && trackStore.hasRealViolin(song) {
+                let times = trackStore.loadNoteTimes(for: song)
+                activeSyncTimes = times
+                let startSec = times != nil ? song.secondsAtBeat(currentBeat, times: times) : 0
+                let rate = Float(max(0.5, min(2.0, tempo / Double(song.tempo))))
+                if trackStore.playAudio(for: song, startSec: startSec, rate: rate, preferLocal: false) {
+                    playingPiano = false
+                    playingLocalAudio = false
+                    playingRealAudio = true
+                    isPlaying = true
+                    if metronomeMode == 2 { metronome.start(bpm: tempo) }
+                    return
+                }
             }
         }
 
+        playingPiano = false
+        playingLocalAudio = false
         playingRealAudio = false
         startDate = Date()
         isPlaying = true
@@ -1400,10 +1524,17 @@ struct SheetPracticeView: View {
         coach.clear()
         coachProgress = 0
         if isPlaying {
-            if playingRealAudio, let times = activeSyncTimes {
+            if playingPiano {
+                piano.seek(toBeat: currentBeat)
+            } else if playingLocalAudio {
+                let dur = trackStore.durationSeconds()
+                if dur > 0 && song.length > 0 {
+                    trackStore.seek(to: (currentBeat / song.length) * dur)
+                }
+            } else if playingRealAudio, let times = activeSyncTimes {
                 let sec = song.secondsAtBeat(currentBeat, times: times)
                 let rate = Float(max(0.5, min(2.0, tempo / Double(song.tempo))))
-                _ = trackStore.playAudio(for: song, startSec: sec, rate: rate)
+                _ = trackStore.playAudio(for: song, startSec: sec, rate: rate, preferLocal: false)
             } else {
                 startDate = Date()
             }
@@ -1441,10 +1572,13 @@ struct SheetPracticeView: View {
 
     private func stopAudioOnly() {
         isPlaying = false
+        playingPiano = false
+        playingLocalAudio = false
         playingRealAudio = false
         startDate = nil
         mic.stop()
         violin.stop()
+        piano.stop()
         trackStore.stopPlayback()
         metronome.stop()
     }

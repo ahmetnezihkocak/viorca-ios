@@ -29,6 +29,12 @@ targets:
       - path: Viorca/Resources/tracks
         type: folder
         buildPhase: resources
+      - path: Viorca/Resources/media
+        type: folder
+        buildPhase: resources
+      - path: Viorca/Resources/piano
+        type: folder
+        buildPhase: resources
     info:
       path: Viorca/Info.plist
       properties:

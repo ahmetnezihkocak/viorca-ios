@@ -28,6 +28,7 @@ struct GuideView: View {
     @EnvironmentObject private var violin: ViolinSamplerEngine
     @EnvironmentObject private var progress: ProgressStore
     @EnvironmentObject private var metronome: MetronomeEngine
+    @EnvironmentObject private var introPlayer: IntroAudioPlayer
 
     @AppStorage("viorca_guide_tab") private var selectedTab = 0
     @AppStorage("viorca_plan_preset") private var planPreset = 1
@@ -678,12 +679,12 @@ struct GuideView: View {
                     Text("3. pozisyonda 1. parmak, eski 3. parmağın yerine geçer. Çiftleri sırayla dinle: alt boş telle kusursuz oktav tınlıyorsa yerin doğrudur.")
                         .font(.system(size: 12.2)).foregroundColor(ViorcaTheme.dim)
                     HStack(spacing: 8) {
-                        LuthierButton(title: "♪ RE boş tel (Re4)", style: .ebony, fullWidth: true, fontSize: 11.5, height: 38) { violin.playNote(midi: 62, duration: 1.0) }
-                        LuthierButton(title: "♪ LA · 1. prm (Re5)", style: .brass, fullWidth: true, fontSize: 11.5, height: 38) { violin.playNote(midi: 74, duration: 1.0) }
+                        LuthierButton(title: "♪ RE boş tel (Re4)", style: .ebony, fullWidth: true, fontSize: 11.5, height: 38) { introPlayer.stop(); violin.playNote(midi: 62, duration: 1.0) }
+                        LuthierButton(title: "♪ LA · 1. prm (Re5)", style: .brass, fullWidth: true, fontSize: 11.5, height: 38) { introPlayer.stop(); violin.playNote(midi: 74, duration: 1.0) }
                     }
                     HStack(spacing: 8) {
-                        LuthierButton(title: "♪ LA boş tel (La4)", style: .ebony, fullWidth: true, fontSize: 11.5, height: 38) { violin.playNote(midi: 69, duration: 1.0) }
-                        LuthierButton(title: "♪ Mİ · 1. prm (La5)", style: .brass, fullWidth: true, fontSize: 11.5, height: 38) { violin.playNote(midi: 81, duration: 1.0) }
+                        LuthierButton(title: "♪ LA boş tel (La4)", style: .ebony, fullWidth: true, fontSize: 11.5, height: 38) { introPlayer.stop(); violin.playNote(midi: 69, duration: 1.0) }
+                        LuthierButton(title: "♪ Mİ · 1. prm (La5)", style: .brass, fullWidth: true, fontSize: 11.5, height: 38) { introPlayer.stop(); violin.playNote(midi: 81, duration: 1.0) }
                     }
                 }
             }
@@ -752,6 +753,7 @@ struct GuideView: View {
             let idx = Int((location.x - 39) / 50)
             if staffNotes.indices.contains(idx) {
                 tappedNoteIdx = idx
+                introPlayer.stop()
                 violin.playNote(midi: staffNotes[idx].midi, duration: 0.95)
             }
         }
@@ -862,6 +864,7 @@ struct GuideView: View {
         let ans = staffNotes[quizTargetIdx]
         if idx == quizTargetIdx {
             quizStreak += 1
+            introPlayer.stop()
             violin.playNote(midi: ans.midi, duration: 0.75)
             quizFeedback = "✓ Doğru!  \(ans.name)  (\(ans.hand))"
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.95) { makeQuiz() }

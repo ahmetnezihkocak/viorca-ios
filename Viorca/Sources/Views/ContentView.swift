@@ -4,11 +4,20 @@ import SwiftUI
 struct ContentView: View {
     let songs: [ScoreItem]
     @EnvironmentObject private var progress: ProgressStore
+    @EnvironmentObject private var introPlayer: IntroAudioPlayer
+
+    @AppStorage("viorca_last_song_title") private var lastSongTitle = "La teli · 0–4 parmak"
+    @AppStorage("viorca_last_mode") private var lastModeRaw = 0
 
     @State private var showSplash = true
-    @State private var lastSong: ScoreItem?
     @State private var activeRoute: Route?
     @State private var showAbout = false
+
+    private var resolvedCurrentSong: ScoreItem? {
+        songs.first(where: { $0.title == lastSongTitle })
+            ?? songs.first(where: { $0.title == "La teli · 0–4 parmak" })
+            ?? songs.first
+    }
 
     enum Route: Identifiable {
         case library
@@ -30,15 +39,23 @@ struct ContentView: View {
         ZStack {
             HomeView(
                 songs: songs,
-                currentSong: lastSong ?? songs.first,
+                currentSong: resolvedCurrentSong,
+                lastModeRaw: lastModeRaw,
                 onOpenGuide: { activeRoute = .guide },
                 onContinue: {
-                    if let target = lastSong ?? songs.first {
+                    introPlayer.stop()
+                    if lastModeRaw == 5 {
+                        activeRoute = .tuner
+                    } else if let target = resolvedCurrentSong {
                         activeRoute = .practice(target)
                     }
                 },
                 onOpenLibrary: { activeRoute = .library },
-                onOpenTuner: { activeRoute = .tuner },
+                onOpenTuner: {
+                    introPlayer.stop()
+                    lastModeRaw = 5
+                    activeRoute = .tuner
+                },
                 onOpenAbout: { showAbout = true }
             )
 
@@ -58,7 +75,9 @@ struct ContentView: View {
                 LibraryView(
                     songs: songs,
                     onSelect: { song in
-                        lastSong = song
+                        introPlayer.stop()
+                        lastSongTitle = song.title
+                        if lastModeRaw == 5 { lastModeRaw = 0 }
                         activeRoute = .practice(song)
                     },
                     onClose: { activeRoute = nil }
@@ -67,9 +86,15 @@ struct ContentView: View {
                 GuideView(
                     songs: songs,
                     onBack: { activeRoute = nil },
-                    onOpenTuner: { activeRoute = .tuner },
+                    onOpenTuner: {
+                        introPlayer.stop()
+                        lastModeRaw = 5
+                        activeRoute = .tuner
+                    },
                     onSelectSong: { song in
-                        lastSong = song
+                        introPlayer.stop()
+                        lastSongTitle = song.title
+                        if lastModeRaw == 5 { lastModeRaw = 0 }
                         activeRoute = .practice(song)
                     }
                 )
@@ -79,8 +104,12 @@ struct ContentView: View {
                 SheetPracticeView(
                     song: song,
                     songs: songs,
+                    initialMode: StudyMode(rawValue: lastModeRaw) ?? .practice,
+                    onModeChanged: { m in lastModeRaw = m.rawValue },
                     onSelectSong: { next in
-                        lastSong = next
+                        introPlayer.stop()
+                        lastSongTitle = next.title
+                        if lastModeRaw == 5 { lastModeRaw = 0 }
                         activeRoute = .practice(next)
                     },
                     onOpenGuide: { activeRoute = .guide },

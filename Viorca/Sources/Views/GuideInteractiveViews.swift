@@ -209,7 +209,7 @@ struct FingerboardMapInteractiveView: View {
                 Text("1. Pozisyon Klavye Haritası (SOL · RE · LA · Mİ)")
                     .font(.system(size: 16.5, weight: .bold, design: .serif))
                     .foregroundColor(ViorcaTheme.ivory)
-                Text("Bir notaya dokunarak gerçek keman sesini dinle; alttan gam/makam seçip basılacak notaları altın halkayla görebilirsin.")
+                Text("Bir notaya dokunarak gerçek keman sesini dinle veya basılı tutup kaydırarak kesintisiz glissando yap.")
                     .font(.system(size: 12.2))
                     .foregroundColor(ViorcaTheme.dim)
 
@@ -308,25 +308,61 @@ struct FingerboardMapInteractiveView: View {
                             }
                         }
                     }
-                    .contentShape(Rectangle())
-                    .onTapGesture { pt in
-                        let left: CGFloat = 52
-                        let boardW = max(1, w - 66)
-                        let topY: CGFloat = 24
-                        let boardH = max(1, h - 34)
-                        let sIdx = max(0, min(3, Int((pt.y - topY) / (boardH / 4))))
-                        let normX = (pt.x - left) / boardW
-                        let semi = max(0, min(7, Int((normX * 7.5).rounded())))
-                        let st = strings[sIdx]
-                        let midi = st.baseMidi + semi
-                        lastTappedKey = "\(sIdx)-\(semi)"
-                        let nName = PitchDetector.noteName(for: midi)
-                        statusText = "♪  \(nName)  ·  \(st.name) teli  ·  \(semi == 0 ? "0 (Boş tel)" : "+\(semi) yarım ses")"
-                        statusActive = true
-                        violin.playNote(midi: midi, duration: 0.95)
-                    }
+                    .overlay(
+                        FingerboardTouchOverlay(
+                            onTap: { pt in
+                                let left: CGFloat = 52
+                                let boardW = max(1, w - 66)
+                                let topY: CGFloat = 24
+                                let boardH = max(1, h - 34)
+                                let sIdx = max(0, min(3, Int((pt.y - topY) / (boardH / 4))))
+                                let normX = (pt.x - left) / boardW
+                                let semi = max(0, min(7, Int((normX * 7.5).rounded())))
+                                let st = strings[sIdx]
+                                let midi = st.baseMidi + semi
+                                lastTappedKey = "\(sIdx)-\(semi)"
+                                let nName = PitchDetector.noteName(for: midi)
+                                statusText = "♪  \(nName)  ·  \(st.name) teli  ·  \(semi == 0 ? "0 (Boş tel)" : "+\(semi) yarım ses")"
+                                statusActive = true
+                                violin.playNote(midi: midi, duration: 0.95)
+                            },
+                            onHoldStart: { pt in
+                                let left: CGFloat = 52
+                                let boardW = max(1, w - 66)
+                                let topY: CGFloat = 24
+                                let boardH = max(1, h - 34)
+                                let sIdx = max(0, min(3, Int((pt.y - topY) / (boardH / 4))))
+                                let semiFloat = max(0.0, min(7.0, Double((pt.x - left) / boardW) * 7.5))
+                                let st = strings[sIdx]
+                                let midiFloat = Double(st.baseMidi) + semiFloat
+                                let semiInt = Int(semiFloat.rounded())
+                                lastTappedKey = "\(sIdx)-\(semiInt)"
+                                statusText = "≈  \(PitchDetector.noteName(for: st.baseMidi + semiInt))  ·  \(st.name) teli (Kaydırarak çal)"
+                                statusActive = true
+                                violin.startLiveNote(midi: midiFloat, openString: semiFloat < 0.25)
+                            },
+                            onHoldMove: { pt in
+                                let left: CGFloat = 52
+                                let boardW = max(1, w - 66)
+                                let topY: CGFloat = 24
+                                let boardH = max(1, h - 34)
+                                let sIdx = max(0, min(3, Int((pt.y - topY) / (boardH / 4))))
+                                let semiFloat = max(0.0, min(7.0, Double((pt.x - left) / boardW) * 7.5))
+                                let st = strings[sIdx]
+                                let midiFloat = Double(st.baseMidi) + semiFloat
+                                let semiInt = Int(semiFloat.rounded())
+                                lastTappedKey = "\(sIdx)-\(semiInt)"
+                                statusText = "≈  \(PitchDetector.noteName(for: st.baseMidi + semiInt))  ·  \(st.name) teli"
+                                violin.glideLiveNote(midi: midiFloat, openString: semiFloat < 0.25)
+                            },
+                            onHoldEnd: {
+                                violin.stopLiveNote()
+                            }
+                        )
+                    )
                 }
                 .frame(height: 208)
+                .onDisappear { violin.stopLiveNote() }
 
                 Text(statusText)
                     .font(.system(size: 12, weight: .semibold))
@@ -525,6 +561,54 @@ struct SoundDiagnosticCardView: View {
                 .background(Color(hex: 0x17110D))
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(ViorcaTheme.brass.opacity(0.35), lineWidth: 1))
+            }
+        }
+    }
+}
+
+/// UIKit gesture overlay supporting tap + hold-and-glide glissando without blocking `ScrollView` drags.
+private struct FingerboardTouchOverlay: UIViewRepresentable {
+    let onTap: (CGPoint) -> Void
+    let onHoldStart: (CGPoint) -> Void
+    let onHoldMove: (CGPoint) -> Void
+    let onHoldEnd: () -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.backgroundColor = .clear
+        let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleTap(_:)))
+        let lp = UILongPressGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleLongPress(_:)))
+        lp.minimumPressDuration = 0.14
+        lp.allowableMovement = 24
+        tap.require(toFail: lp)
+        view.addGestureRecognizer(tap)
+        view.addGestureRecognizer(lp)
+        return view
+    }
+
+    func updateUIView(_ uiView: UIView, context: Context) {
+        context.coordinator.parent = self
+    }
+
+    final class Coordinator: NSObject {
+        var parent: FingerboardTouchOverlay
+        init(_ parent: FingerboardTouchOverlay) { self.parent = parent }
+
+        @objc func handleTap(_ gr: UITapGestureRecognizer) {
+            guard gr.state == .ended, let v = gr.view else { return }
+            parent.onTap(gr.location(in: v))
+        }
+
+        @objc func handleLongPress(_ gr: UILongPressGestureRecognizer) {
+            guard let v = gr.view else { return }
+            let pt = gr.location(in: v)
+            switch gr.state {
+            case .began: parent.onHoldStart(pt)
+            case .changed: parent.onHoldMove(pt)
+            case .ended, .cancelled, .failed: parent.onHoldEnd()
+            default: break
             }
         }
     }

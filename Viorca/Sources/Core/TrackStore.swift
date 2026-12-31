@@ -81,6 +81,42 @@ final class TrackStore: ObservableObject {
         return fm.fileExists(atPath: m4a.path) && fm.fileExists(atPath: sync.path)
     }
 
+    func localAudioURL(for song: ScoreItem) -> URL? {
+        let prefix = "local_\(Self.slugify(song.title))."
+        guard let items = try? fm.contentsOfDirectory(at: tracksDirectory, includingPropertiesForKeys: nil) else {
+            return nil
+        }
+        return items.first { $0.lastPathComponent.hasPrefix(prefix) }
+    }
+
+    func hasLocalAudio(_ song: ScoreItem) -> Bool {
+        localAudioURL(for: song) != nil
+    }
+
+    func importLocalAudio(from sourceURL: URL, for song: ScoreItem) -> Result<URL, Error> {
+        let accessed = sourceURL.startAccessingSecurityScopedResource()
+        defer { if accessed { sourceURL.stopAccessingSecurityScopedResource() } }
+        let ext = sourceURL.pathExtension.isEmpty ? "m4a" : sourceURL.pathExtension.lowercased()
+        let dest = tracksDirectory.appendingPathComponent("local_\(Self.slugify(song.title)).\(ext)")
+        do {
+            removeLocalAudio(for: song)
+            try fm.copyItem(at: sourceURL, to: dest)
+            DispatchQueue.main.async { self.objectWillChange.send() }
+            return .success(dest)
+        } catch {
+            return .failure(error)
+        }
+    }
+
+    func removeLocalAudio(for song: ScoreItem) {
+        let prefix = "local_\(Self.slugify(song.title))."
+        guard let items = try? fm.contentsOfDirectory(at: tracksDirectory, includingPropertiesForKeys: nil) else { return }
+        for u in items where u.lastPathComponent.hasPrefix(prefix) {
+            try? fm.removeItem(at: u)
+        }
+        DispatchQueue.main.async { self.objectWillChange.send() }
+    }
+
     func hasRealViolin(_ song: ScoreItem) -> Bool {
         if bundledAudioURL(for: song) != nil { return true }
         return isDownloaded(song)
@@ -224,8 +260,13 @@ final class TrackStore: ObservableObject {
         }.resume()
     }
 
-    func playAudio(for song: ScoreItem, startSec: Double = 0, rate: Float = 1.0) -> Bool {
-        let url = bundledAudioURL(for: song) ?? (isDownloaded(song) ? audioURL(for: song) : nil)
+    func playAudio(for song: ScoreItem, startSec: Double = 0, rate: Float = 1.0, preferLocal: Bool = true) -> Bool {
+        let url: URL?
+        if preferLocal, let local = localAudioURL(for: song) {
+            url = local
+        } else {
+            url = bundledAudioURL(for: song) ?? (isDownloaded(song) ? audioURL(for: song) : nil)
+        }
         guard let url else { return false }
         do {
             ViorcaAudioSession.configureForPlayback()
@@ -252,6 +293,10 @@ final class TrackStore: ObservableObject {
         if let p = player {
             p.currentTime = max(0, min(p.duration, seconds))
         }
+    }
+
+    func durationSeconds() -> Double {
+        player?.duration ?? 0
     }
 
     func currentTimeSeconds() -> Double {
