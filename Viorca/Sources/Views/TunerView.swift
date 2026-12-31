@@ -72,6 +72,7 @@ struct TunerView: View {
                             title: strings[i].label,
                             style: .ebony,
                             active: selectedIdx == i,
+                            fullWidth: true,
                             fontSize: 14,
                             height: 44
                         ) {
@@ -80,7 +81,6 @@ struct TunerView: View {
                                 tone.startDrone(midi: strings[i].midi, reference: referenceHz)
                             }
                         }
-                        .frame(maxWidth: .infinity)
                     }
                 }
 
@@ -93,7 +93,7 @@ struct TunerView: View {
                         .foregroundColor(target.color)
 
                     tunerGauge(cents: cents, active: hasSignal, inTune: inTune)
-                        .frame(height: 185)
+                        .frame(height: 220)
 
                     if hasSignal {
                         let statusText = inTune ? "✓ Akortta" : (cents < 0 ? "↑ Tizleştir (sık)" : "↓ Pesleştir (gevşet)")
@@ -125,8 +125,8 @@ struct TunerView: View {
                     }
                     .padding(.top, 4)
                 }
-                .padding(22)
-                .frame(maxWidth: 560)
+                .padding(26)
+                .frame(maxWidth: 640)
                 .background(LinearGradient(colors: [ViorcaTheme.lightTop, ViorcaTheme.lightBot], startPoint: .top, endPoint: .bottom))
                 .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(ViorcaTheme.parchmentBorder, lineWidth: 1.5))
@@ -149,12 +149,12 @@ struct TunerView: View {
                     LuthierButton(
                         title: mic.isListening ? "Durdur" : "Başlat",
                         style: .brass,
+                        fullWidth: true,
                         fontSize: 16,
                         height: 48
                     ) {
                         if mic.isListening { mic.stop() } else { mic.start() }
                     }
-                    .frame(maxWidth: .infinity)
                 }
             }
             .padding(.horizontal, 14)
@@ -201,6 +201,13 @@ struct TunerView: View {
                 t.addLine(to: CGPoint(x: cx + cos(rad) * radius, y: cy + sin(rad) * radius))
                 ctx.stroke(t, with: .color(step == 0 ? ViorcaTheme.greenDeep : ViorcaTheme.inkSoft), lineWidth: step == 0 ? 2.6 : 1.4)
             }
+
+            ctx.draw(Text("−50").font(.system(size: 11, weight: .semibold)).foregroundColor(ViorcaTheme.inkSoft),
+                     at: CGPoint(x: cx - radius - 16, y: cy - 6))
+            ctx.draw(Text("0").font(.system(size: 12, weight: .bold)).foregroundColor(ViorcaTheme.greenDeep),
+                     at: CGPoint(x: cx, y: cy - radius - 14))
+            ctx.draw(Text("+50").font(.system(size: 11, weight: .semibold)).foregroundColor(ViorcaTheme.inkSoft),
+                     at: CGPoint(x: cx + radius + 16, y: cy - 6))
 
             let needleDeg = -90.0 + (active ? (cents / 50.0) * 76.0 : 0.0)
             let nRad = needleDeg * .pi / 180.0

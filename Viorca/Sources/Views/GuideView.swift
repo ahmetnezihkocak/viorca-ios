@@ -113,13 +113,13 @@ struct GuideView: View {
                                 title: tabTitles[idx],
                                 style: .ebony,
                                 active: selectedTab == idx,
+                                fullWidth: true,
                                 fontSize: wide ? 12.2 : 10.5,
                                 height: 38
                             ) {
                                 if selectedTab == 2 && idx != 2 { stopTimerAndFlush() }
                                 selectedTab = idx
                             }
-                            .frame(maxWidth: .infinity)
                         }
                     }
 
@@ -505,10 +505,11 @@ struct GuideView: View {
                 if let uiImg = BundleAssets.image(imageName, ext: "jpg") {
                     Image(uiImage: uiImg)
                         .resizable()
-                        .scaledToFit()
-                        .frame(maxWidth: .infinity, maxHeight: 280)
+                        .scaledToFill()
+                        .frame(maxWidth: .infinity, height: 290)
+                        .clipped()
                         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(ViorcaTheme.brass.opacity(0.4), lineWidth: 1))
+                        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(ViorcaTheme.brass.opacity(0.45), lineWidth: 1))
                 }
                 Text(body)
                     .font(.system(size: 13.5))

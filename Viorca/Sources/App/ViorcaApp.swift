@@ -8,6 +8,7 @@ struct ViorcaApp: App {
     @StateObject private var metronome = MetronomeEngine()
     @StateObject private var recorder = SelfRecorderEngine()
     @StateObject private var violin = ViolinSamplerEngine()
+    @StateObject private var trackStore = TrackStore()
     @State private var songs: [ScoreItem] = []
 
     var body: some Scene {
@@ -19,6 +20,7 @@ struct ViorcaApp: App {
                 .environmentObject(metronome)
                 .environmentObject(recorder)
                 .environmentObject(violin)
+                .environmentObject(trackStore)
                 .preferredColorScheme(.dark)
                 .onAppear {
                     if songs.isEmpty {

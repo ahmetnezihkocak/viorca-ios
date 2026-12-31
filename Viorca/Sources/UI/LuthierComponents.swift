@@ -3,7 +3,6 @@ import UIKit
 
 /// Exact Android palette & typography tokens from HomeView.java, LuthierButton.java & PracticeView.java.
 enum ViorcaTheme {
-    // Dark studio wood & antique brass
     static let bg = Color(hex: 0x16100C)
     static let panel = Color(hex: 0x231A14)
     static let ebonyTop = Color(hex: 0x2E2118)
@@ -23,7 +22,6 @@ enum ViorcaTheme {
     static let card = Color(hex: 0x221811).opacity(0.92)
     static let cream = ivory
 
-    // Parchment sheet card (PracticeView.java)
     static let lightTop = Color(hex: 0xFCF8EE)
     static let lightBot = Color(hex: 0xF2E6D0)
     static let parchmentBorder = Color(hex: 0xD9C5A7)
@@ -31,7 +29,6 @@ enum ViorcaTheme {
     static let inkSoft = Color(hex: 0x634D3E)
     static let amberZone = Color(hex: 0xFFE08A)
 
-    // Feedback & string colors (exact PracticeView.java hex)
     static let green = Color(hex: 0x22C55E)
     static let greenDeep = Color(hex: 0x15803D)
     static let red = Color(hex: 0xEF4444)
@@ -64,7 +61,6 @@ extension Color {
     }
 }
 
-/// Hand-crafted luthier plaque card mirroring Android `HomeView.LuthierCard`.
 struct LuthierCard<Content: View>: View {
     var featured: Bool = false
     var padding: CGFloat = 14
@@ -100,6 +96,7 @@ struct LuthierCard<Content: View>: View {
 }
 
 /// Hand-crafted ebony/brass button mirroring Android `LuthierButton.java`.
+/// Set `fullWidth: true` when used in equal-weight HStack rows or stretched primary CTAs.
 struct LuthierButton: View {
     enum Style { case ebony, brass, chip, icon }
 
@@ -107,6 +104,7 @@ struct LuthierButton: View {
     var systemImage: String? = nil
     var style: Style = .ebony
     var active: Bool = false
+    var fullWidth: Bool = false
     var fontSize: CGFloat = 13.5
     var height: CGFloat = 40
     let action: () -> Void
@@ -115,7 +113,7 @@ struct LuthierButton: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 6) {
+            HStack(spacing: 5) {
                 if let systemImage {
                     Image(systemName: systemImage)
                         .font(.system(size: fontSize, weight: .semibold))
@@ -126,11 +124,12 @@ struct LuthierButton: View {
                               ? .system(size: fontSize, weight: .bold, design: .serif)
                               : .system(size: fontSize, weight: .medium))
                         .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                        .minimumScaleFactor(0.75)
                 }
             }
             .foregroundColor(isBrass ? ViorcaTheme.inkDark : ViorcaTheme.ivory)
-            .padding(.horizontal, style == .icon ? 8 : (style == .chip ? 11 : 14))
+            .padding(.horizontal, style == .icon ? 6 : (style == .chip ? 10 : 12))
+            .frame(maxWidth: fullWidth ? .infinity : nil)
             .frame(height: height)
             .background(buttonBackground)
             .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
@@ -184,7 +183,6 @@ private struct LuthierPressStyle: ButtonStyle {
     }
 }
 
-/// Framed 3D icon badge mirroring `HomeView.LuthierIcon`.
 struct LuthierIconBadge: View {
     let imageName: String
     let accent: Color
