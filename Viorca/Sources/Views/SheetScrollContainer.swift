@@ -15,6 +15,7 @@ struct SheetScrollContainer<Content: View>: UIViewRepresentable {
     let onTapPoint: (CGPoint) -> Void
     let onLongPressPoint: (CGPoint) -> Void
     let onAutoScrollFinished: () -> Void
+    let onCannotAutoScroll: () -> Void
     @ViewBuilder let content: () -> Content
 
     func makeCoordinator() -> Coordinator {
@@ -64,13 +65,21 @@ struct SheetScrollContainer<Content: View>: UIViewRepresentable {
             host.rootView = content()
             let viewW = max(sv.bounds.width, w)
             let xOff = max(0, (viewW - w) * 0.5)
-            host.view.frame = CGRect(x: xOff, y: 0, width: w, height: h)
-            sv.contentSize = CGSize(width: max(sv.bounds.width, w), height: h + 16)
+            if abs(host.view.frame.origin.x - xOff) > 0.5
+                || abs(host.view.frame.width - w) > 0.5
+                || abs(host.view.frame.height - h) > 0.5 {
+                host.view.frame = CGRect(x: xOff, y: 0, width: w, height: h)
+            }
+            if abs(sv.contentSize.width - viewW) > 0.5 || abs(sv.contentSize.height - (h + 16)) > 0.5 {
+                sv.contentSize = CGSize(width: viewW, height: h + 16)
+            }
         }
 
         // Reset to top on `Başa` button
         if resetScrollToken != coord.lastResetToken {
             coord.lastResetToken = resetScrollToken
+            coord.accumY = 0
+            coord.accumInitialized = false
             coord.lastFollowY = nil
             sv.setContentOffset(.zero, animated: true)
         }
@@ -91,8 +100,23 @@ struct SheetScrollContainer<Content: View>: UIViewRepresentable {
 
         // Smooth CADisplayLink auto-scroll for `Oku` mode
         if isAutoScrolling {
-            coord.startAutoScroll()
+            let maxY = sv.contentSize.height - sv.bounds.height
+            if sv.bounds.height > 0 && maxY <= 4 {
+                coord.stopAutoScroll()
+                coord.wasAutoScrolling = false
+                coord.accumInitialized = false
+                DispatchQueue.main.async { self.onCannotAutoScroll() }
+            } else {
+                if !coord.wasAutoScrolling {
+                    coord.accumY = Double(sv.contentOffset.y)
+                    coord.accumInitialized = true
+                }
+                coord.wasAutoScrolling = true
+                coord.startAutoScroll()
+            }
         } else {
+            coord.wasAutoScrolling = false
+            coord.accumInitialized = false
             coord.stopAutoScroll()
         }
     }
@@ -107,6 +131,9 @@ struct SheetScrollContainer<Content: View>: UIViewRepresentable {
         var hosting: UIHostingController<Content>?
         var lastResetToken: Int
         var lastFollowY: CGFloat?
+        var accumY: Double = 0
+        var accumInitialized = false
+        var wasAutoScrolling = false
         private var displayLink: CADisplayLink?
         private var lastTimestamp: CFTimeInterval = 0
 
@@ -152,20 +179,36 @@ struct SheetScrollContainer<Content: View>: UIViewRepresentable {
             lastTimestamp = link.timestamp
 
             // Let user drag manually without fighting the auto-scroller
-            if sv.isTracking || sv.isDecelerating { return }
+            if sv.isTracking || sv.isDecelerating {
+                accumInitialized = false
+                return
+            }
 
-            let maxY = max(0, sv.contentSize.height - sv.bounds.height)
-            guard maxY > 4 else { return }
-
-            let dur = max(4.0, parent.songDurationSec)
-            let basePxPerSec = max(12.0, min(120.0, maxY / CGFloat(dur)))
-            let nextY = sv.contentOffset.y + CGFloat(dt) * basePxPerSec * CGFloat(max(0.2, parent.autoScrollSpeed))
-            if nextY >= maxY - 0.5 {
-                sv.contentOffset = CGPoint(x: 0, y: maxY)
+            let maxY = Double(max(0, sv.contentSize.height - sv.bounds.height))
+            guard maxY > 4 else {
                 stopAutoScroll()
+                wasAutoScrolling = false
+                accumInitialized = false
+                DispatchQueue.main.async { self.parent.onCannotAutoScroll() }
+                return
+            }
+
+            let curY = Double(sv.contentOffset.y)
+            if !accumInitialized || abs(accumY - curY) > 2.5 {
+                accumY = curY
+                accumInitialized = true
+            }
+
+            let dur = max(3.0, parent.songDurationSec)
+            let basePxPerSec = max(20.0, min(120.0, maxY / dur))
+            accumY = min(maxY, accumY + dt * basePxPerSec * max(0.2, parent.autoScrollSpeed))
+            sv.contentOffset = CGPoint(x: 0, y: CGFloat(accumY))
+            if accumY >= maxY - 0.5 {
+                sv.contentOffset = CGPoint(x: 0, y: CGFloat(maxY))
+                stopAutoScroll()
+                wasAutoScrolling = false
+                accumInitialized = false
                 DispatchQueue.main.async { self.parent.onAutoScrollFinished() }
-            } else {
-                sv.contentOffset = CGPoint(x: 0, y: nextY)
             }
         }
     }

@@ -581,7 +581,7 @@ struct GuideView: View {
 
                     ScrollView(.horizontal, showsIndicators: false) {
                         interactiveStaffCanvas
-                            .frame(width: 16 * 50 + 70, height: 156)
+                            .frame(width: 16 * 50 + 70, height: 164)
                     }
                     .background(LinearGradient(colors: [ViorcaTheme.lightTop, ViorcaTheme.lightBot], startPoint: .top, endPoint: .bottom))
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -607,7 +607,7 @@ struct GuideView: View {
                     Text("Nota başının içi, sapı, bayrağı ve yanındaki nokta sesin kaç vuruş süreceğini belirler.")
                         .font(.system(size: 12.5)).foregroundColor(ViorcaTheme.dim)
                     durationLegendCanvas
-                        .frame(height: 228)
+                        .frame(height: 252)
                         .background(LinearGradient(colors: [ViorcaTheme.lightTop, ViorcaTheme.lightBot], startPoint: .top, endPoint: .bottom))
                         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(ViorcaTheme.parchmentBorder, lineWidth: 1.2))
@@ -652,7 +652,7 @@ struct GuideView: View {
                             .font(.system(size: 12.5, weight: .bold))
                             .foregroundColor(ViorcaTheme.gold)
                     }
-                    singleNoteStaff(step: staffNotes[quizTargetIdx].step, color: ViorcaTheme.ink)
+                    singleNoteStaff(name: staffNotes[quizTargetIdx].name, step: staffNotes[quizTargetIdx].step, color: ViorcaTheme.ink)
                         .frame(height: 122)
                         .background(LinearGradient(colors: [ViorcaTheme.lightTop, ViorcaTheme.lightBot], startPoint: .top, endPoint: .bottom))
                         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -703,16 +703,15 @@ struct GuideView: View {
 
     private var interactiveStaffCanvas: some View {
         Canvas { ctx, size in
-            let step: CGFloat = 11.5
+            let step: CGFloat = 10.5
             let half = step * 0.5
-            let staffTop: CGFloat = 34
-            let baseY = staffTop + step * 4
+            let staffTop: CGFloat = 30
             for i in 0..<5 {
                 let y = staffTop + CGFloat(i) * step
                 var p = Path(); p.move(to: CGPoint(x: 12, y: y)); p.addLine(to: CGPoint(x: size.width - 12, y: y))
                 ctx.stroke(p, with: .color(ViorcaTheme.ink.opacity(0.55)), lineWidth: 1.0)
             }
-            EngravingGlyphs.drawTrebleClef(ctx: &ctx, x: 26, y: staffTop + step * 3, scale: 0.92, color: ViorcaTheme.ink)
+            EngravingGlyphs.drawTrebleClef(ctx: &ctx, x: 26, y: staffTop + step * 3, scale: 0.86, color: ViorcaTheme.ink)
             for (i, n) in staffNotes.enumerated() {
                 let cx = 64 + CGFloat(i) * 50
                 let isSel = i == tappedNoteIdx
@@ -720,22 +719,26 @@ struct GuideView: View {
                     ctx.fill(Path(roundedRect: CGRect(x: cx - 22, y: 10, width: 44, height: size.height - 20), cornerRadius: 8),
                              with: .color(ViorcaTheme.gold.opacity(0.28)))
                 }
-                let cy = baseY - CGFloat(n.step + 3) * half
+                let cy = staffTop + CGFloat(10 - n.step) * half
                 let strName = n.hand.components(separatedBy: " ").first ?? "LA"
                 let col = ViorcaTheme.stringColor(for: strName)
                 var l = 0
-                while l >= n.step + 3 {
-                    let ly = baseY - CGFloat(l) * half
+                while l >= n.step {
+                    let ly = staffTop + CGFloat(10 - l) * half
                     var lp = Path(); lp.move(to: CGPoint(x: cx - 10, y: ly)); lp.addLine(to: CGPoint(x: cx + 10, y: ly))
                     ctx.stroke(lp, with: .color(ViorcaTheme.ink.opacity(0.7)), lineWidth: 1.0)
                     l -= 2
                 }
-                var h = 10
-                while h <= n.step + 3 {
-                    let hy = baseY - CGFloat(h) * half
+                var h = 12
+                while h <= n.step {
+                    let hy = staffTop + CGFloat(10 - h) * half
                     var hp = Path(); hp.move(to: CGPoint(x: cx - 10, y: hy)); hp.addLine(to: CGPoint(x: cx + 10, y: hy))
                     ctx.stroke(hp, with: .color(ViorcaTheme.ink.opacity(0.7)), lineWidth: 1.0)
                     h += 2
+                }
+                if n.name.contains("#") {
+                    ctx.draw(Text("♯").font(.system(size: 12.5, weight: .bold)).foregroundColor(col),
+                             at: CGPoint(x: cx - 12.5, y: cy))
                 }
                 ctx.fill(Path(ellipseIn: CGRect(x: cx - 6.8, y: cy - 4.8, width: 13.6, height: 9.6)), with: .color(col))
                 ctx.draw(Text(n.name).font(.system(size: 10, weight: isSel ? .bold : .medium)).foregroundColor(col),
@@ -766,8 +769,8 @@ struct GuideView: View {
         return Canvas { ctx, size in
             let rowH = size.height / CGFloat(items.count)
             for (i, item) in items.enumerated() {
-                let yTop = CGFloat(i) * rowH + 6
-                let step: CGFloat = 6.0
+                let yTop = CGFloat(i) * rowH + 14
+                let step: CGFloat = 5.2
                 if i > 0 {
                     var sep = Path(); sep.move(to: CGPoint(x: 12, y: CGFloat(i) * rowH)); sep.addLine(to: CGPoint(x: size.width - 12, y: CGFloat(i) * rowH))
                     ctx.stroke(sep, with: .color(Color(hex: 0xC2A77D, alpha: 0.45)), lineWidth: 0.8)
@@ -775,43 +778,49 @@ struct GuideView: View {
                 let dummy = ScoreNote(id: i, start: 0, beats: item.1, midi: 69, step: 5, name: "La4", rawHand: "LA · 0", lyric: "", mark: "")
                 EngravingGlyphs.drawNoteGlyph(ctx: &ctx, note: dummy, cx: 44, staffTop: yTop, half: step * 0.5, ink: ViorcaTheme.ink, paperBg: ViorcaTheme.lightTop)
                 EngravingGlyphs.drawRest(ctx: &ctx, beats: item.1, cx: 108, staffTop: yTop, step: step, ink: ViorcaTheme.inkSoft)
+                if abs(item.1 - 1.5) < 0.02 {
+                    ctx.fill(Path(ellipseIn: CGRect(x: 114.5, y: yTop + step * 2.0 - 1.6, width: 3.2, height: 3.2)), with: .color(ViorcaTheme.inkSoft))
+                }
                 ctx.draw(Text(item.0).font(.system(size: 13, weight: .bold)).foregroundColor(ViorcaTheme.ink),
-                         at: CGPoint(x: 190, y: yTop + rowH * 0.36))
+                         at: CGPoint(x: 190, y: CGFloat(i) * rowH + rowH * 0.5))
                 ctx.draw(Text(item.2).font(.system(size: 12, weight: .semibold)).foregroundColor(ViorcaTheme.colSol),
-                         at: CGPoint(x: size.width - 48, y: yTop + rowH * 0.36))
+                         at: CGPoint(x: size.width - 48, y: CGFloat(i) * rowH + rowH * 0.5))
             }
         }
     }
 
-    private func singleNoteStaff(step: Int, color: Color) -> some View {
+    private func singleNoteStaff(name: String, step: Int, color: Color) -> some View {
         Canvas { ctx, size in
-            let gap: CGFloat = 12.5
+            let gap: CGFloat = 12.0
             let top: CGFloat = (size.height - gap * 4) / 2
-            let baseY = top + gap * 4
             let stepPx = gap / 2
             for i in 0..<5 {
                 let y = top + CGFloat(i) * gap
                 var p = Path(); p.move(to: CGPoint(x: 24, y: y)); p.addLine(to: CGPoint(x: size.width - 24, y: y))
                 ctx.stroke(p, with: .color(color.opacity(0.55)), lineWidth: 1)
             }
-            EngravingGlyphs.drawTrebleClef(ctx: &ctx, x: 44, y: top + gap * 3, scale: 0.92, color: color)
+            EngravingGlyphs.drawTrebleClef(ctx: &ctx, x: 44, y: top + gap * 3, scale: 0.90, color: color)
             let cx = size.width / 2 + 12
-            let cy = baseY - CGFloat(step + 3) * stepPx
-            ctx.fill(Path(ellipseIn: CGRect(x: cx - 10, y: cy - 7, width: 20, height: 14)), with: .color(ViorcaTheme.colSol))
+            let cy = top + CGFloat(10 - step) * stepPx
             var l = 0
-            while l >= step + 3 {
-                let ly = baseY - CGFloat(l) * stepPx
+            while l >= step {
+                let ly = top + CGFloat(10 - l) * stepPx
                 var lp = Path(); lp.move(to: CGPoint(x: cx - 16, y: ly)); lp.addLine(to: CGPoint(x: cx + 16, y: ly))
                 ctx.stroke(lp, with: .color(color.opacity(0.75)), lineWidth: 1.2)
                 l -= 2
             }
-            var h = 10
-            while h <= step + 3 {
-                let hy = baseY - CGFloat(h) * stepPx
+            var h = 12
+            while h <= step {
+                let hy = top + CGFloat(10 - h) * stepPx
                 var hp = Path(); hp.move(to: CGPoint(x: cx - 16, y: hy)); hp.addLine(to: CGPoint(x: cx + 16, y: hy))
                 ctx.stroke(hp, with: .color(color.opacity(0.75)), lineWidth: 1.2)
                 h += 2
             }
+            if name.contains("#") {
+                ctx.draw(Text("♯").font(.system(size: 18, weight: .bold)).foregroundColor(ViorcaTheme.colSol),
+                         at: CGPoint(x: cx - 18, y: cy))
+            }
+            ctx.fill(Path(ellipseIn: CGRect(x: cx - 10, y: cy - 7, width: 20, height: 14)), with: .color(ViorcaTheme.colSol))
         }
     }
 
@@ -859,29 +868,6 @@ struct GuideView: View {
         } else {
             quizStreak = 0
             quizFeedback = "✗ Yanlış — Doğrusu: \(ans.name) (\(ans.posDesc) · \(ans.hand))"
-        }
-    }
-
-    private func guideCard(title: String, imageName: String, body: String) -> some View {
-        LuthierCard(featured: false, padding: 15) {
-            VStack(alignment: .leading, spacing: 10) {
-                Text(title)
-                    .font(.system(size: 16, weight: .bold, design: .serif))
-                    .foregroundColor(ViorcaTheme.gold)
-                if let uiImg = BundleAssets.image(imageName, ext: "jpg") {
-                    Image(uiImage: uiImg)
-                        .resizable()
-                        .scaledToFill()
-                        .frame(maxWidth: .infinity, minHeight: 260, maxHeight: 290)
-                        .clipped()
-                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(ViorcaTheme.brass.opacity(0.45), lineWidth: 1))
-                }
-                Text(body)
-                    .font(.system(size: 13.5))
-                    .foregroundColor(ViorcaTheme.ivory)
-                    .lineSpacing(3)
-            }
         }
     }
 }

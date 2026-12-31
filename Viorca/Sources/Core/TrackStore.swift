@@ -178,6 +178,16 @@ final class TrackStore: ObservableObject {
                 }
                 return
             }
+            guard let syncObj = (try? JSONSerialization.jsonObject(with: syncData)) as? [String: Any],
+                  let noteTimes = syncObj["noteTimes"] as? [Any],
+                  noteTimes.count == song.notes.count + 1 else {
+                DispatchQueue.main.async {
+                    self.isDownloading = false
+                    self.statusMessage = "Zamanlama verisi geçersiz veya eserle uyumsuz."
+                    completion(false, self.statusMessage)
+                }
+                return
+            }
 
             DispatchQueue.main.async {
                 self.downloadProgress = 0.35
@@ -218,8 +228,7 @@ final class TrackStore: ObservableObject {
         let url = bundledAudioURL(for: song) ?? (isDownloaded(song) ? audioURL(for: song) : nil)
         guard let url else { return false }
         do {
-            try AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [.mixWithOthers])
-            try AVAudioSession.sharedInstance().setActive(true)
+            ViorcaAudioSession.configureForPlayback()
             let p = try AVAudioPlayer(contentsOf: url)
             p.enableRate = true
             p.rate = max(0.5, min(2.0, rate))
@@ -232,6 +241,16 @@ final class TrackStore: ObservableObject {
         } catch {
             isPlayingAudio = false
             return false
+        }
+    }
+
+    func setRate(_ rate: Float) {
+        player?.rate = max(0.5, min(2.0, rate))
+    }
+
+    func seek(to seconds: Double) {
+        if let p = player {
+            p.currentTime = max(0, min(p.duration, seconds))
         }
     }
 

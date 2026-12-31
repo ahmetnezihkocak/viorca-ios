@@ -32,6 +32,7 @@ final class ViolinSamplerEngine: ObservableObject {
             dst[i] = s * 0.85
         }
 
+        ViorcaAudioSession.configureForPlayback()
         if !engine.isRunning {
             try? engine.start()
         }
@@ -70,8 +71,7 @@ final class ViolinSamplerEngine: ObservableObject {
         format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1)!
         engine.attach(player)
         engine.connect(player, to: engine.mainMixerNode, format: format)
-        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [.mixWithOthers])
-        try? AVAudioSession.sharedInstance().setActive(true)
+        ViorcaAudioSession.configureForPlayback()
         try? engine.start()
         isSetup = true
     }

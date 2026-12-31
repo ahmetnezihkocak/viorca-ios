@@ -21,7 +21,7 @@ struct ContentView: View {
             case .library: return "library"
             case .guide: return "guide"
             case .tuner: return "tuner"
-            case .practice(let s): return "practice_\(s.title)"
+            case .practice: return "practice"
             }
         }
     }
@@ -86,6 +86,7 @@ struct ContentView: View {
                     onOpenGuide: { activeRoute = .guide },
                     onClose: { activeRoute = nil }
                 )
+                .id(song.title)
             }
         }
         .sheet(isPresented: $showAbout) {

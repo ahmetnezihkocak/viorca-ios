@@ -44,6 +44,19 @@ final class MetronomeEngine: ObservableObject {
         currentBeatInBar = 0
     }
 
+    func playSingleClick(accent: Bool = true) {
+        setupIfNeeded()
+        ViorcaAudioSession.configureForPlayback()
+        guard let buf = accent ? strongTick : weakTick else { return }
+        if !engine.isRunning {
+            try? engine.start()
+        }
+        player.scheduleBuffer(buf, at: nil, options: [], completionHandler: nil)
+        if !player.isPlaying {
+            player.play()
+        }
+    }
+
     private func scheduleTimer() {
         let interval = 60.0 / bpm
         timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
@@ -65,6 +78,7 @@ final class MetronomeEngine: ObservableObject {
         }
         guard let buf = isAccent ? strongTick : weakTick else { return }
         if !engine.isRunning {
+            ViorcaAudioSession.configureForPlayback()
             try? engine.start()
         }
         player.scheduleBuffer(buf, at: nil, options: [], completionHandler: nil)
@@ -81,8 +95,7 @@ final class MetronomeEngine: ObservableObject {
         weakTick = makeClick(freq: 980, amp: 0.28, durationMs: 26, sampleRate: sr)
         engine.attach(player)
         engine.connect(player, to: engine.mainMixerNode, format: format)
-        try? AVAudioSession.sharedInstance().setCategory(.playAndRecord, mode: .measurement, options: [.defaultToSpeaker, .mixWithOthers])
-        try? AVAudioSession.sharedInstance().setActive(true)
+        ViorcaAudioSession.configureForPlayback()
         try? engine.start()
         isSetup = true
     }

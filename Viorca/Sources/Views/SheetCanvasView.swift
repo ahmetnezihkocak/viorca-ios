@@ -244,8 +244,6 @@ struct SheetCanvasView: View {
     let hitCounts: [Int]
     let minPaperHeight: CGFloat
     let availWidth: CGFloat
-    let onJump: (Int) -> Void
-    let onLongPressNote: (Int) -> Void
 
     private static let paperTop = Color(hex: 0xFBF6EB)
     private static let paperBot = Color(hex: 0xF4EBD8)
@@ -512,22 +510,9 @@ struct SheetCanvasView: View {
         .frame(width: layout.paperW, height: totalH)
     }
 
-    private func hitTest(pt: CGPoint, layout: LayoutData) -> Int? {
-        let r = Int((pt.y - layout.headerH) / layout.rowH)
-        guard r >= 0 && r < layout.totalRows else { return nil }
-        let rs = layout.rows[r], re = layout.rows[r + 1]
-        if style == .original && layout.origNoteX.count == song.notes.count {
-            var best = rs
-            var bestDist: CGFloat = .infinity
-            for j in rs..<re {
-                let d = abs(pt.x - layout.origNoteX[j])
-                if d < bestDist { bestDist = d; best = j }
-            }
-            return best
-        }
-        let col = Int((pt.x - layout.contentL) / layout.gap)
-        let idx = rs + max(0, min(re - rs - 1, col))
-        return (idx >= 0 && idx < song.notes.count) ? idx : nil
+    private func noteEval(_ idx: Int) -> Int {
+        guard heardCounts.indices.contains(idx), hitCounts.indices.contains(idx), heardCounts[idx] >= 2 else { return 0 }
+        return hitCounts[idx] * 2 > heardCounts[idx] ? 1 : -1
     }
 
     private func drawSmoothPlayhead(ctx: inout GraphicsContext, layout: LayoutData) {
@@ -600,6 +585,28 @@ struct SheetCanvasView: View {
                      at: CGPoint(x: leftEdge + 30, y: staffTop + step * 3.0))
         }
 
+        // A–B Loop bar & markers in Original style
+        if !isReadMode && loopStart >= 0 && layout.origNoteX.count == song.notes.count {
+            for j in rowStart..<rowEnd {
+                let isA = (j == loopStart)
+                let isB = (loopEnd >= 0 && j == loopEnd)
+                let inRng = (loopStart >= 0 && loopEnd > loopStart && j >= loopStart && j <= loopEnd)
+                if !isA && !isB && !inRng { continue }
+                let cx = layout.origNoteX[j]
+                if inRng {
+                    ctx.fill(Path(roundedRect: CGRect(x: cx - 10, y: 2, width: 20, height: 3), cornerRadius: 1.5),
+                             with: .color(ViorcaTheme.greenDeep))
+                }
+                if isA || isB {
+                    let bx = cx
+                    ctx.fill(Path(roundedRect: CGRect(x: bx - 6.5, y: 1, width: 13, height: 11.5), cornerRadius: 3),
+                             with: .color(ViorcaTheme.greenDeep))
+                    ctx.draw(Text(isA ? "A" : "B").font(.system(size: 8.0, weight: .bold)).foregroundColor(Color(hex: 0xFAF3E6)),
+                             at: CGPoint(x: bx, y: 6.8))
+                }
+            }
+        }
+
         // Measure barlines
         for j in (rowStart + 1)..<rowEnd {
             if layout.origBarIndex[j] != layout.origBarIndex[j - 1] {
@@ -655,6 +662,16 @@ struct SheetCanvasView: View {
                 } else if let bow = song.bowMark(j), (j == rowStart || layout.origBarIndex[j] != layout.origBarIndex[j - 1] || note.beats >= 1.0) {
                     ctx.draw(Text(String(bow)).font(.system(size: 8.5, weight: .bold)).foregroundColor(Color(hex: 0x7A562D)),
                              at: CGPoint(x: cx, y: markY))
+                }
+                if !isReadMode {
+                    let ev = noteEval(j)
+                    if ev != 0 {
+                        let bc = ev > 0 ? ViorcaTheme.greenDeep : ViorcaTheme.redDeep
+                        let by = max(8, markY - 10)
+                        ctx.fill(Path(ellipseIn: CGRect(x: cx - 5.2, y: by - 5.2, width: 10.4, height: 10.4)), with: .color(bc))
+                        ctx.draw(Text(ev > 0 ? "✓" : "×").font(.system(size: 7.5, weight: .bold)).foregroundColor(Color(hex: 0xFAF3E6)),
+                                 at: CGPoint(x: cx, y: by))
+                    }
                 }
             }
             // Sol3-safe lyric spacing below ledger lines
@@ -803,6 +820,28 @@ struct SheetCanvasView: View {
             }
         }
 
+        // A–B Loop bar & markers in Original style
+        if !isReadMode && loopStart >= 0 && layout.origNoteX.count == song.notes.count {
+            for j in rowStart..<rowEnd {
+                let isA = (j == loopStart)
+                let isB = (loopEnd >= 0 && j == loopEnd)
+                let inRng = (loopStart >= 0 && loopEnd > loopStart && j >= loopStart && j <= loopEnd)
+                if !isA && !isB && !inRng { continue }
+                let cx = layout.origNoteX[j]
+                if inRng {
+                    ctx.fill(Path(roundedRect: CGRect(x: cx - 10, y: 2, width: 20, height: 3), cornerRadius: 1.5),
+                             with: .color(ViorcaTheme.greenDeep))
+                }
+                if isA || isB {
+                    let bx = cx
+                    ctx.fill(Path(roundedRect: CGRect(x: bx - 6.5, y: 1, width: 13, height: 11.5), cornerRadius: 3),
+                             with: .color(ViorcaTheme.greenDeep))
+                    ctx.draw(Text(isA ? "A" : "B").font(.system(size: 8.0, weight: .bold)).foregroundColor(Color(hex: 0xFAF3E6)),
+                             at: CGPoint(x: bx, y: 6.8))
+                }
+            }
+        }
+
         // Measure barlines in staff modes
         if hasStaff {
             for col in 1..<rowLen {
@@ -838,6 +877,17 @@ struct SheetCanvasView: View {
                 drawStudentCell(ctx: &ctx, note: note, cx: cx, cellW: layout.gap, staffTop: staffTop, half: half, isAct: isAct, bow: bow)
             default:
                 drawFingerCell(ctx: &ctx, note: note, cx: cx, cellW: layout.gap, isAct: isAct)
+            }
+            if !isReadMode {
+                let ev = noteEval(j)
+                if ev != 0 {
+                    let bc = ev > 0 ? ViorcaTheme.greenDeep : ViorcaTheme.redDeep
+                    let bx = cx + layout.gap * 0.45 - 8
+                    let by: CGFloat = 10
+                    ctx.fill(Path(ellipseIn: CGRect(x: bx - 5.5, y: by - 5.5, width: 11, height: 11)), with: .color(bc))
+                    ctx.draw(Text(ev > 0 ? "✓" : "×").font(.system(size: 7.8, weight: .bold)).foregroundColor(Color(hex: 0xFAF3E6)),
+                             at: CGPoint(x: bx, y: by))
+                }
             }
         }
 

@@ -162,12 +162,19 @@ struct TunerView: View {
             .padding(.bottom, 12)
         }
         .confirmationDialog("Referans Frekans (La4)", isPresented: $showRefPicker, titleVisibility: .visible) {
-            Button("440 Hz (Standart)") { referenceHz = 440 }
-            Button("442 Hz (Orkestra)") { referenceHz = 442 }
-            Button("432 Hz") { referenceHz = 432 }
+            Button("440 Hz (Standart)") { setReference(440) }
+            Button("442 Hz (Orkestra)") { setReference(442) }
+            Button("432 Hz") { setReference(432) }
             Button("İptal", role: .cancel) {}
         }
         .onDisappear { stopAll() }
+    }
+
+    private func setReference(_ hz: Double) {
+        referenceHz = hz
+        if let activeMidi = tone.activeDroneMidi {
+            tone.startDrone(midi: activeMidi, reference: hz)
+        }
     }
 
     private func stopAll() {

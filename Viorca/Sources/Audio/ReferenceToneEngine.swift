@@ -12,6 +12,7 @@ final class ReferenceToneEngine: ObservableObject {
     private var gain: Double = 0
     private let sampleRate: Double = 44_100
     private var isStarted = false
+    private var briefToken: Int = 0
 
     func toggleDrone(midi: Int, reference: Double = 440.0) {
         if activeDroneMidi == midi {
@@ -22,7 +23,12 @@ final class ReferenceToneEngine: ObservableObject {
     }
 
     func startDrone(midi: Int, reference: Double = 440.0) {
+        briefToken &+= 1
+        ViorcaAudioSession.configureForPlayback()
         ensureEngine()
+        if isStarted && !engine.isRunning {
+            try? engine.start()
+        }
         targetHz = PitchDetector.hz(for: midi, reference: reference)
         gain = 0.16
         activeDroneMidi = midi
@@ -35,8 +41,9 @@ final class ReferenceToneEngine: ObservableObject {
 
     func playBriefTone(midi: Int, duration: TimeInterval = 0.9, reference: Double = 440.0) {
         startDrone(midi: midi, reference: reference)
+        let token = briefToken
         DispatchQueue.main.asyncAfter(deadline: .now() + duration) { [weak self] in
-            if self?.activeDroneMidi == midi {
+            if self?.briefToken == token {
                 self?.stopDrone()
             }
         }
@@ -75,8 +82,7 @@ final class ReferenceToneEngine: ObservableObject {
         engine.attach(node)
         engine.connect(node, to: engine.mainMixerNode, format: format)
         do {
-            try AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [.mixWithOthers])
-            try AVAudioSession.sharedInstance().setActive(true)
+            ViorcaAudioSession.configureForPlayback()
             try engine.start()
             isStarted = true
         } catch {

@@ -7,7 +7,7 @@ final class PitchDetector {
     static let windowSize: Int = 2048
     static let hopSize: Int = 512
 
-    private var diff = [Double](repeating: 0, count: 280)
+    private var diff = [Double](repeating: 0, count: 400)
 
     func detect(samples: [Float], sampleRate: Double = PitchDetector.defaultSampleRate) -> Double {
         let count = min(samples.count, Self.windowSize)
@@ -53,7 +53,7 @@ final class PitchDetector {
         let c = diff[candidate + 1]
         let shift = (a - c) / (2.0 * (a + c - 2.0 * b) + 1e-12)
         let hz = sampleRate / (Double(candidate) + shift)
-        return (hz >= 170.0 && hz <= 2200.0) ? hz : 0
+        return (hz >= 135.0 && hz <= 2200.0) ? hz : 0
     }
 
     static func midi(from hz: Double) -> Double {

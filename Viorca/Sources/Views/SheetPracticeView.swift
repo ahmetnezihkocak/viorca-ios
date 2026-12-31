@@ -76,7 +76,9 @@ struct SheetPracticeView: View {
     @State private var showCountdown = false
     @State private var isAutoScrolling = false
     @State private var scrollResetToken = 0
+    @State private var scrollNotice = ""
     @State private var tempo: Double
+    @State private var activeTempoAnchor: Double
     @State private var startDate: Date?
     @State private var currentBeat: Double = 0
     @State private var sliderBeat: Double = 0
@@ -129,9 +131,16 @@ struct SheetPracticeView: View {
         self.onSelectSong = onSelectSong
         self.onOpenGuide = onOpenGuide
         self.onClose = onClose
-        _tempo = State(initialValue: Double(max(35, min(180, song.tempo))))
+        let initialTempo = Double(max(35, min(180, song.tempo)))
+        _tempo = State(initialValue: initialTempo)
+        _activeTempoAnchor = State(initialValue: initialTempo)
         _heardCounts = State(initialValue: Array(repeating: 0, count: song.notes.count))
         _hitCounts = State(initialValue: Array(repeating: 0, count: song.notes.count))
+    }
+
+    private func noteEval(_ idx: Int) -> Int {
+        guard heardCounts.indices.contains(idx), hitCounts.indices.contains(idx), heardCounts[idx] >= 2 else { return 0 }
+        return hitCounts[idx] * 2 > heardCounts[idx] ? 1 : -1
     }
 
     var body: some View {
@@ -141,7 +150,7 @@ struct SheetPracticeView: View {
             ZStack {
                 ViorcaTheme.bg.ignoresSafeArea()
 
-                TimelineView(.animation(paused: !isPlaying && !isAutoScrolling)) { timeline in
+                TimelineView(.animation(paused: !isPlaying)) { timeline in
                     let beat = isScrubbing ? sliderBeat : computeBeat(now: timeline.date)
                     let activeIdx = (studyMode == .practice && !previewMode && isPlaying)
                         ? max(0, min(song.notes.count - 1, guidedIdx))
@@ -205,12 +214,9 @@ struct SheetPracticeView: View {
                 if showCountdown {
                     CountdownOverlay(
                         seconds: max(1, countdownSec),
-                        onTick: { _ in
+                        onTick: { digit in
                             if metronomeMode >= 1 {
-                                metronome.start(bpm: tempo)
-                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
-                                    if showCountdown && metronomeMode == 1 { metronome.stop() }
-                                }
+                                metronome.playSingleClick(accent: digit == max(1, countdownSec))
                             }
                         },
                         onComplete: {
@@ -245,16 +251,27 @@ struct SheetPracticeView: View {
                 onSelect: { next in
                     showSongPicker = false
                     stopSession()
-                    onSelectSong?(next)
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                        onSelectSong?(next)
+                    }
                 },
                 onClose: { showSongPicker = false }
             )
         }
         .onChange(of: tempo) { newVal in
             metronome.updateTempo(newVal)
+            if isPlaying {
+                if playingRealAudio {
+                    trackStore.setRate(Float(max(0.5, min(2.0, newVal / Double(song.tempo)))))
+                } else if let s = startDate {
+                    currentBeat = min(song.length, currentBeat + Date().timeIntervalSince(s) * (activeTempoAnchor / 60.0))
+                    startDate = Date()
+                }
+            }
+            activeTempoAnchor = newVal
         }
-        .onChange(of: mic.detectedHz) { hz in
-            handleMicSample(hz: hz)
+        .onChange(of: mic.sampleTick) { _ in
+            handleMicSample(hz: mic.detectedHz)
         }
         .onDisappear { stopSession() }
     }
@@ -278,10 +295,14 @@ struct SheetPracticeView: View {
                         .foregroundColor(ViorcaTheme.ivory)
                         .lineLimit(1)
                     let droneTag = droneMidi.flatMap { m in droneOptions.first { $0.1 == m }?.0 }.map { "  ·  Dem: \($0)" } ?? ""
+                    let speedTag = String(format: "%.1f×", autoScrollSpeed).replacingOccurrences(of: ".", with: ",")
                     let audioTag = (studyMode == .listen || studyMode == .sheet)
                         ? (trackStore.hasRealViolin(song) && useRealViolin ? "  ·  ★ Gerçek keman" : "  ·  Sentez")
                         : ""
-                    Text("\(studyMode.label)  ·  \(Int(tempo)) BPM\(audioTag)\(droneTag)")
+                    let subText = studyMode == .read
+                        ? "Serbest Okuma  ·  \(song.notes.count) nota  ·  Hız \(speedTag)\(droneTag)"
+                        : "\(studyMode.label)  ·  \(Int(tempo)) BPM\(audioTag)\(droneTag)"
+                    Text(subText)
                         .font(.system(size: 11))
                         .foregroundColor(Color(hex: 0xC9B79F))
                         .lineLimit(1)
@@ -325,7 +346,6 @@ struct SheetPracticeView: View {
                     stopAudioOnly()
                     isAutoScrolling = false
                     studyMode = m
-                    if m == .sheet && flowLayout == 2 { flowLayout = 2 }
                 }
             }
         }
@@ -400,6 +420,10 @@ struct SheetPracticeView: View {
             Text(mistakeBanner)
                 .font(.system(size: 12.5, weight: .bold))
                 .foregroundColor(ViorcaTheme.red)
+        } else if !scrollNotice.isEmpty {
+            Text(scrollNotice)
+                .font(.system(size: 12.5, weight: .semibold))
+                .foregroundColor(ViorcaTheme.gold)
         } else if !summaryBanner.isEmpty {
             Text(summaryBanner)
                 .font(.system(size: 13, weight: .bold))
@@ -464,6 +488,13 @@ struct SheetPracticeView: View {
             },
             onAutoScrollFinished: {
                 isAutoScrolling = false
+            },
+            onCannotAutoScroll: {
+                isAutoScrolling = false
+                scrollNotice = "Tüm sayfa zaten ekrana sığıyor"
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) {
+                    if scrollNotice == "Tüm sayfa zaten ekrana sığıyor" { scrollNotice = "" }
+                }
             }
         ) {
             SheetCanvasView(
@@ -480,9 +511,7 @@ struct SheetPracticeView: View {
                 heardCounts: heardCounts,
                 hitCounts: hitCounts,
                 minPaperHeight: minPaperH,
-                availWidth: availW,
-                onJump: { idx in jumpTo(idx) },
-                onLongPressNote: { idx in markLoopNote(idx) }
+                availWidth: availW
             )
         }
     }
@@ -540,8 +569,25 @@ struct SheetPracticeView: View {
                 let note = song.notes[j]
                 let cx = 52 + gap * (CGFloat(j - rowStart) + 0.5)
                 let isAct = (j == activeIdx && isActiveRow)
-                let eval = heardCounts[j] >= 2 ? (hitCounts[j] * 2 > heardCounts[j] ? 1 : -1) : 0
+                let eval = noteEval(j)
                 let strColor = colorStrings ? ViorcaTheme.stringColor(for: note.stringName) : ViorcaTheme.ink
+
+                if loopStart >= 0 {
+                    let isA = (j == loopStart)
+                    let isB = (loopEnd >= 0 && j == loopEnd)
+                    let inRng = (loopEnd > loopStart && j >= loopStart && j <= loopEnd)
+                    if inRng {
+                        ctx.fill(Path(roundedRect: CGRect(x: cx - gap * 0.45, y: 3, width: gap * 0.90, height: 3.2), cornerRadius: 1.5),
+                                 with: .color(ViorcaTheme.greenDeep))
+                    }
+                    if isA || isB {
+                        let bx = isA ? (cx - gap * 0.45 + 8) : (cx + gap * 0.45 - 8)
+                        ctx.fill(Path(roundedRect: CGRect(x: bx - 7, y: 1, width: 14, height: 12), cornerRadius: 3),
+                                 with: .color(ViorcaTheme.greenDeep))
+                        ctx.draw(Text(isA ? "A" : "B").font(.system(size: 8.5, weight: .bold)).foregroundColor(Color(hex: 0xFAF3E6)),
+                                 at: CGPoint(x: bx, y: 7))
+                    }
+                }
 
                 if isAct {
                     let frac = (studyMode == .practice && !previewMode)
@@ -604,6 +650,18 @@ struct SheetPracticeView: View {
                          at: CGPoint(x: cx, y: size.height - 19))
             }
         }
+        .overlay(
+            HStack(spacing: 0) {
+                ForEach(rowStart..<rowEnd, id: \.self) { j in
+                    Color.clear
+                        .contentShape(Rectangle())
+                        .onTapGesture { jumpTo(j) }
+                        .onLongPressGesture(minimumDuration: 0.45) { markLoopNote(j) }
+                }
+            }
+            .padding(.leading, 52)
+            .padding(.trailing, 14)
+        )
         .shadow(color: .black.opacity(0.35), radius: 8, x: 0, y: 3)
     }
 
@@ -640,8 +698,25 @@ struct SheetPracticeView: View {
                 let note = song.notes[k]
                 let cx = 58 + gap * (CGFloat(k - startIdx) + 0.5)
                 let isActive = k == activeIdx
-                let eval = heardCounts[k] >= 2 ? (hitCounts[k] * 2 > heardCounts[k] ? 1 : -1) : 0
+                let eval = noteEval(k)
                 let strColor = colorStrings ? ViorcaTheme.stringColor(for: note.stringName) : ViorcaTheme.ink
+
+                if loopStart >= 0 {
+                    let isA = (k == loopStart)
+                    let isB = (loopEnd >= 0 && k == loopEnd)
+                    let inRng = (loopEnd > loopStart && k >= loopStart && k <= loopEnd)
+                    if inRng {
+                        ctx.fill(Path(roundedRect: CGRect(x: cx - gap * 0.45, y: 4, width: gap * 0.90, height: 3.5), cornerRadius: 1.5),
+                                 with: .color(ViorcaTheme.greenDeep))
+                    }
+                    if isA || isB {
+                        let bx = isA ? (cx - gap * 0.45 + 8) : (cx + gap * 0.45 - 8)
+                        ctx.fill(Path(roundedRect: CGRect(x: bx - 7.5, y: 2, width: 15, height: 13), cornerRadius: 3),
+                                 with: .color(ViorcaTheme.greenDeep))
+                        ctx.draw(Text(isA ? "A" : "B").font(.system(size: 8.8, weight: .bold)).foregroundColor(Color(hex: 0xFAF3E6)),
+                                 at: CGPoint(x: bx, y: 8.5))
+                    }
+                }
 
                 if isActive {
                     let frac = (studyMode == .practice && !previewMode)
@@ -700,6 +775,18 @@ struct SheetPracticeView: View {
                 }
             }
         }
+        .overlay(
+            HStack(spacing: 0) {
+                ForEach(startIdx..<endIdx, id: \.self) { k in
+                    Color.clear
+                        .contentShape(Rectangle())
+                        .onTapGesture { jumpTo(k) }
+                        .onLongPressGesture(minimumDuration: 0.45) { markLoopNote(k) }
+                }
+            }
+            .padding(.leading, 58)
+            .padding(.trailing, 14)
+        )
         .shadow(color: .black.opacity(0.45), radius: 10, x: 0, y: 4)
     }
 
@@ -781,7 +868,14 @@ struct SheetPracticeView: View {
                 if !editing {
                     currentBeat = sliderBeat
                     guidedIdx = song.noteIndex(at: sliderBeat)
-                    if isPlaying { startDate = Date() }
+                    lastTriggeredIdx = -1
+                    if isPlaying {
+                        if playingRealAudio, let times = activeSyncTimes {
+                            trackStore.seek(to: song.secondsAtBeat(sliderBeat, times: times))
+                        } else {
+                            startDate = Date()
+                        }
+                    }
                     isScrubbing = false
                 }
             }
@@ -812,9 +906,8 @@ struct SheetPracticeView: View {
                     autoScrollSpeed = min(2.6, (autoScrollSpeed + 0.2).rounded(toPlaces: 1))
                 }
                 .frame(width: 42)
-                LuthierButton(title: isAutoScrolling ? "Durdur" : "Kaydır", style: .brass, fullWidth: true, fontSize: 15, height: 46) {
+                LuthierButton(title: isAutoScrolling ? "Duraklat" : "Kaydır", style: .brass, fullWidth: true, fontSize: 15, height: 46) {
                     isAutoScrolling.toggle()
-                    if isAutoScrolling { startDate = Date() }
                 }
             }
         } else {
@@ -1126,7 +1219,9 @@ struct SheetPracticeView: View {
                     let ex = MakamGenerator.generate(makamIndex: selectedMakamIdx, length: makamNoteCount)
                     showMakamSheet = false
                     stopSession()
-                    onSelectSong?(ex)
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                        onSelectSong?(ex)
+                    }
                 }
             }
             .padding(20)
@@ -1136,21 +1231,27 @@ struct SheetPracticeView: View {
     // MARK: - Playback, Coach, Countdown, Sync Offset, Mistake Retry & A–B Loop
 
     private func computeBeat(now: Date) -> Double {
-        if isAutoScrolling && studyMode == .read, let sd = startDate {
-            let elapsed = now.timeIntervalSince(sd)
-            return min(song.length, currentBeat + elapsed * (tempo / 60.0) * autoScrollSpeed * 0.5)
-        }
         guard isPlaying else { return currentBeat }
         if playingRealAudio, let times = activeSyncTimes {
             let sec = trackStore.currentTimeSeconds() + Double(syncOffsetMs) / 1000.0
-            return min(song.length, song.beatAtSeconds(sec, times: times))
+            let b = min(song.length, song.beatAtSeconds(sec, times: times))
+            if hasLoop && b >= song.notes[loopEnd].start + song.notes[loopEnd].beats {
+                DispatchQueue.main.async { self.jumpTo(self.loopStart) }
+                return song.notes[loopStart].start
+            }
+            if !hasLoop && (trackStore.isAudioFinished() || b >= song.length - 0.001) {
+                DispatchQueue.main.async {
+                    if self.isPlaying && self.playingRealAudio { self.finishRun() }
+                }
+            }
+            return b
         }
         if studyMode == .practice && !previewMode {
             return song.notes.indices.contains(guidedIdx) ? song.notes[guidedIdx].start : currentBeat
         }
         guard let startDate else { return currentBeat }
-        let elapsed = now.timeIntervalSince(startDate) + Double(syncOffsetMs) / 1000.0
-        let b = currentBeat + max(0, elapsed) * (tempo / 60.0)
+        let elapsed = now.timeIntervalSince(startDate)
+        let b = currentBeat + max(0, elapsed) * (activeTempoAnchor / 60.0)
         if hasLoop && b >= song.notes[loopEnd].start + song.notes[loopEnd].beats {
             DispatchQueue.main.async { self.jumpTo(self.loopStart) }
             return song.notes[loopStart].start
@@ -1161,19 +1262,22 @@ struct SheetPracticeView: View {
     private func handleNoteStep(_ idx: Int) {
         guard isPlaying, idx != lastTriggeredIdx, song.notes.indices.contains(idx) else { return }
         if lastTriggeredIdx >= 0 && lastTriggeredIdx < idx && !previewMode && studyMode != .listen && studyMode != .read {
-            let prev = song.notes[lastTriggeredIdx]
-            if !prev.isRest && heardCounts[lastTriggeredIdx] >= 2 && hitCounts[lastTriggeredIdx] * 2 <= heardCounts[lastTriggeredIdx] {
-                consecutiveMistakes += 1
-                if mistakeLimit > 0 && consecutiveMistakes >= mistakeLimit {
+            if song.notes.indices.contains(lastTriggeredIdx) {
+                let prev = song.notes[lastTriggeredIdx]
+                let prevEval = noteEval(lastTriggeredIdx)
+                if !prev.isRest && prevEval < 0 {
+                    consecutiveMistakes += 1
+                    if mistakeLimit > 0 && consecutiveMistakes >= mistakeLimit {
+                        consecutiveMistakes = 0
+                        let target = hasLoop ? loopStart : 0
+                        mistakeBanner = "\(mistakeLimit) yanlış · Bölüm başına dönüldü"
+                        jumpTo(target)
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) { mistakeBanner = "" }
+                        return
+                    }
+                } else if !prev.isRest && prevEval > 0 {
                     consecutiveMistakes = 0
-                    let target = hasLoop ? loopStart : 0
-                    mistakeBanner = "\(mistakeLimit) yanlış · Bölüm başına dönüldü"
-                    jumpTo(target)
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) { mistakeBanner = "" }
-                    return
                 }
-            } else if !prev.isRest && heardCounts[lastTriggeredIdx] >= 2 {
-                consecutiveMistakes = 0
             }
         }
         lastTriggeredIdx = idx
@@ -1182,10 +1286,10 @@ struct SheetPracticeView: View {
             let dur = max(0.25, note.beats * (60.0 / tempo))
             violin.playNote(midi: note.midi, duration: dur)
         }
-        if idx == song.notes.count - 1 {
+        if !playingRealAudio && idx == song.notes.count - 1 {
             let delay = max(0.3, note.beats * (60.0 / tempo))
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
-                if isPlaying && lastTriggeredIdx == idx { finishRun() }
+                if isPlaying && !playingRealAudio && lastTriggeredIdx == idx { finishRun() }
             }
         }
     }
@@ -1198,7 +1302,7 @@ struct SheetPracticeView: View {
             let now = Date().timeIntervalSinceReferenceDate
             let advance = coach.sample(targetMidi: n.isRest ? 0 : n.midi, hz: hz, now: now)
             coachProgress = coach.progress
-            if hz > 0 && !n.isRest {
+            if hz > 0 && !n.isRest && heardCounts.indices.contains(guidedIdx) && hitCounts.indices.contains(guidedIdx) {
                 heardCounts[guidedIdx] += 1
                 if PitchDetector.matches(hz: hz, targetMidi: n.midi) { hitCounts[guidedIdx] += 1 }
             }
@@ -1222,7 +1326,7 @@ struct SheetPracticeView: View {
         } else if hz > 0 {
             let beat = computeBeat(now: Date())
             let idx = song.noteIndex(at: beat)
-            guard song.notes.indices.contains(idx) else { return }
+            guard song.notes.indices.contains(idx), heardCounts.indices.contains(idx), hitCounts.indices.contains(idx) else { return }
             let n = song.notes[idx]
             guard !n.isRest else { return }
             heardCounts[idx] += 1
@@ -1236,7 +1340,7 @@ struct SheetPracticeView: View {
                 currentBeat = computeBeat(now: Date())
                 trackStore.pausePlayback()
             } else if let s = startDate {
-                currentBeat = min(song.length, currentBeat + Date().timeIntervalSince(s) * (tempo / 60.0))
+                currentBeat = min(song.length, currentBeat + Date().timeIntervalSince(s) * (activeTempoAnchor / 60.0))
             }
             stopAudioOnly()
             return
@@ -1261,6 +1365,7 @@ struct SheetPracticeView: View {
         mistakeBanner = ""
         coach.clear()
         coachProgress = 0
+        activeTempoAnchor = tempo
         if practiceStart == nil { practiceStart = Date() }
 
         // Real violin `.m4a` playback in Listen / Sheet mode when available
@@ -1272,6 +1377,7 @@ struct SheetPracticeView: View {
             if trackStore.playAudio(for: song, startSec: startSec, rate: rate) {
                 playingRealAudio = true
                 isPlaying = true
+                if metronomeMode == 2 { metronome.start(bpm: tempo) }
                 return
             }
         }
@@ -1340,7 +1446,7 @@ struct SheetPracticeView: View {
         mic.stop()
         violin.stop()
         trackStore.stopPlayback()
-        if metronomeMode != 2 { metronome.stop() }
+        metronome.stop()
     }
 
     private func finishRun() {
@@ -1349,7 +1455,7 @@ struct SheetPracticeView: View {
         var good = 0, total = 0
         for i in song.notes.indices where !song.notes[i].isRest {
             total += 1
-            if heardCounts[i] >= 2 && hitCounts[i] * 2 > heardCounts[i] { good += 1 }
+            if noteEval(i) > 0 { good += 1 }
         }
         let pct = total == 0 ? 0 : Int((Double(good) * 100.0 / Double(total)).rounded())
         progress.recordResult(song.title, percent: pct)

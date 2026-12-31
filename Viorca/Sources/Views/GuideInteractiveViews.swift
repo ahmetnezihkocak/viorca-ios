@@ -419,13 +419,7 @@ struct BowPaceTrainerCardView: View {
                         .onChange(of: Int(floor(totalBeats))) { newBeat in
                             if running && newBeat != lastBeatIndex {
                                 lastBeatIndex = newBeat
-                                // Single short click on beat boundary
-                                if curBeatInBow == 0 {
-                                    metronome.start(bpm: Double(bpm))
-                                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) {
-                                        if !running { metronome.stop() }
-                                    }
-                                }
+                                metronome.playSingleClick(accent: curBeatInBow == 0)
                             }
                         }
                     }
@@ -449,7 +443,6 @@ struct BowPaceTrainerCardView: View {
                             bpm = t
                             startDate = Date()
                             lastBeatIndex = -1
-                            if running { metronome.updateTempo(Double(t)) }
                         }
                     }
                     LuthierButton(title: running ? "■ Durdur" : "▶ Başlat", style: .brass, fullWidth: true, fontSize: 12.5, height: 38) {
@@ -457,7 +450,6 @@ struct BowPaceTrainerCardView: View {
                         if running {
                             startDate = Date()
                             lastBeatIndex = -1
-                            metronome.start(bpm: Double(bpm))
                         } else {
                             metronome.stop()
                         }
