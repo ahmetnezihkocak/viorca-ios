@@ -506,7 +506,7 @@ struct GuideView: View {
                     Image(uiImage: uiImg)
                         .resizable()
                         .scaledToFill()
-                        .frame(maxWidth: .infinity, height: 290)
+                        .frame(maxWidth: .infinity, minHeight: 260, maxHeight: 290)
                         .clipped()
                         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(ViorcaTheme.brass.opacity(0.45), lineWidth: 1))
