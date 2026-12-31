@@ -18,7 +18,12 @@ targets:
     sources:
       - path: Viorca/Sources
       - path: Viorca/Assets.xcassets
-      - path: Viorca/Resources
+      - path: Viorca/Resources/eserler.json
+        buildPhase: resources
+      - path: Viorca/Resources/violin
+        type: folder
+        buildPhase: resources
+      - path: Viorca/Resources/Images
         type: folder
         buildPhase: resources
     info:
