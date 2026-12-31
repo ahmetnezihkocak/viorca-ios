@@ -271,7 +271,7 @@ struct SheetCanvasView: View {
         colorStrings ? ViorcaTheme.stringColor(for: str) : ViorcaTheme.ink
     }
 
-    private struct LayoutData {
+    struct LayoutData {
         let paperW: CGFloat
         let contentL: CGFloat
         let contentR: CGFloat
@@ -287,7 +287,20 @@ struct SheetCanvasView: View {
         let origRowFirstBar: [Int]
     }
 
-    private func computeLayout() -> LayoutData {
+    static func timeSignature(for title: String) -> (num: Int, den: Int, barBeats: Double) {
+        if title.contains("Menuet") || title.contains("Fikrimin") || title.contains("3/4") {
+            return (3, 4, 3.0)
+        } else if title.contains("Harmandalı") || title.contains("9/8") {
+            return (9, 8, 4.5)
+        } else if title.contains("Sarı Gelin") || title.contains("10/8") {
+            return (10, 8, 5.0)
+        } else if title.contains("2/4") {
+            return (2, 4, 2.0)
+        }
+        return (4, 4, 4.0)
+    }
+
+    static func computeLayout(song: ScoreItem, style: SheetStyle, availWidth: CGFloat) -> LayoutData {
         let pW = min(max(300, availWidth), 740)
         let hasStaff = (style != .fingerOnly)
         let contentL: CGFloat = hasStaff ? 44 : 20
@@ -295,14 +308,13 @@ struct SheetCanvasView: View {
         let avail = max(180, contentR - contentL)
         let n = song.notes.count
 
-        let barBeats = timeSig.barBeats
+        let barBeats = timeSignature(for: song.title).barBeats
         let origBarIndex = song.notes.map { Int(floor(($0.start + 0.01) / barBeats)) }
 
         if style == .original && n > 0 {
             let rowH: CGFloat = 118
             let headerH: CGFloat = 86
 
-            // Group notes into measures (matching SheetView.java#L301-L314)
             var measures: [(Int, Int)] = []
             var mStart = 0
             for i in 1...n {
@@ -386,7 +398,6 @@ struct SheetCanvasView: View {
             )
         }
 
-        // Exact column/row sizing from SheetView.java#L279-L290 (scaled generously for iPad legibility)
         let minCell: CGFloat = (style == .raw) ? 44 : (style == .noteName ? 48 : (style == .noteFinger ? 58 : 54))
         let minCols = (style == .raw || style == .noteName) ? 6 : 5
         let maxCols = (style == .raw) ? 12 : (style == .noteName ? 11 : 10)
@@ -401,6 +412,37 @@ struct SheetCanvasView: View {
             rows: rows, totalRows: max(1, rows.count - 1),
             origNoteX: [], origBarIndex: origBarIndex, origRowFirstBar: []
         )
+    }
+
+    static func totalHeight(layout: LayoutData, minPaperHeight: CGFloat) -> CGFloat {
+        max(minPaperHeight, layout.headerH + CGFloat(layout.totalRows) * layout.rowH + 54)
+    }
+
+    static func rowTopY(for index: Int, layout: LayoutData) -> CGFloat {
+        let r = ScoreItem.rowOf(rows: layout.rows, idx: max(0, index))
+        return r == 0 ? 0 : layout.headerH + CGFloat(r) * layout.rowH
+    }
+
+    static func hitTest(pt: CGPoint, song: ScoreItem, style: SheetStyle, layout: LayoutData) -> Int? {
+        let r = Int((pt.y - layout.headerH) / layout.rowH)
+        guard r >= 0 && r < layout.totalRows else { return nil }
+        let rs = layout.rows[r], re = layout.rows[r + 1]
+        if style == .original && layout.origNoteX.count == song.notes.count {
+            var best = rs
+            var bestDist: CGFloat = .infinity
+            for j in rs..<re {
+                let d = abs(pt.x - layout.origNoteX[j])
+                if d < bestDist { bestDist = d; best = j }
+            }
+            return best
+        }
+        let col = Int((pt.x - layout.contentL) / layout.gap)
+        let idx = rs + max(0, min(re - rs - 1, col))
+        return (idx >= 0 && idx < song.notes.count) ? idx : nil
+    }
+
+    private func computeLayout() -> LayoutData {
+        Self.computeLayout(song: song, style: style, availWidth: availWidth)
     }
 
     var body: some View {
@@ -468,27 +510,6 @@ struct SheetCanvasView: View {
                      at: CGPoint(x: midX, y: endY))
         }
         .frame(width: layout.paperW, height: totalH)
-        .contentShape(Rectangle())
-        .gesture(
-            DragGesture(minimumDistance: 0)
-                .onEnded { val in
-                    guard !isReadMode else { return }
-                    if let idx = hitTest(pt: val.location, layout: layout) {
-                        onJump(idx)
-                    }
-                }
-        )
-        .simultaneousGesture(
-            LongPressGesture(minimumDuration: 0.45)
-                .sequenced(before: DragGesture(minimumDistance: 0))
-                .onEnded { value in
-                    guard !isReadMode else { return }
-                    if case .second(true, let drag?) = value,
-                       let idx = hitTest(pt: drag.location, layout: layout) {
-                        onLongPressNote(idx)
-                    }
-                }
-        )
     }
 
     private func hitTest(pt: CGPoint, layout: LayoutData) -> Int? {

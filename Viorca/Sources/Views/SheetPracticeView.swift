@@ -75,6 +75,7 @@ struct SheetPracticeView: View {
     @State private var isPlaying = false
     @State private var showCountdown = false
     @State private var isAutoScrolling = false
+    @State private var scrollResetToken = 0
     @State private var tempo: Double
     @State private var startDate: Date?
     @State private var currentBeat: Double = 0
@@ -434,7 +435,37 @@ struct SheetPracticeView: View {
     }
 
     private func a4SheetScroll(beat: Double, activeIdx: Int, availW: CGFloat, minPaperH: CGFloat) -> some View {
-        ScrollView(.vertical, showsIndicators: true) {
+        let layout = SheetCanvasView.computeLayout(song: song, style: style, availWidth: availW)
+        let totalH = SheetCanvasView.totalHeight(layout: layout, minPaperHeight: minPaperH)
+        let songDurSec = max(4.0, song.length * 60.0 / max(30.0, tempo))
+        let followY: CGFloat? = (isPlaying && studyMode == .sheet)
+            ? SheetCanvasView.rowTopY(for: activeIdx, layout: layout)
+            : nil
+
+        return SheetScrollContainer(
+            contentWidth: layout.paperW,
+            contentHeight: totalH,
+            isAutoScrolling: studyMode == .read && isAutoScrolling,
+            autoScrollSpeed: autoScrollSpeed,
+            songDurationSec: songDurSec,
+            followRowY: followY,
+            resetScrollToken: scrollResetToken,
+            onTapPoint: { pt in
+                guard studyMode != .read else { return }
+                if let idx = SheetCanvasView.hitTest(pt: pt, song: song, style: style, layout: layout) {
+                    jumpTo(idx)
+                }
+            },
+            onLongPressPoint: { pt in
+                guard studyMode != .read else { return }
+                if let idx = SheetCanvasView.hitTest(pt: pt, song: song, style: style, layout: layout) {
+                    markLoopNote(idx)
+                }
+            },
+            onAutoScrollFinished: {
+                isAutoScrolling = false
+            }
+        ) {
             SheetCanvasView(
                 song: song,
                 style: style,
@@ -453,8 +484,6 @@ struct SheetPracticeView: View {
                 onJump: { idx in jumpTo(idx) },
                 onLongPressNote: { idx in markLoopNote(idx) }
             )
-            .frame(maxWidth: .infinity)
-            .padding(.bottom, 14)
         }
     }
 
@@ -768,6 +797,7 @@ struct SheetPracticeView: View {
                 LuthierButton(title: "Başa", style: .ebony, fontSize: 13, height: 46) {
                     isAutoScrolling = false
                     currentBeat = 0
+                    scrollResetToken += 1
                 }
                 .frame(width: 68)
                 LuthierButton(title: "−", style: .chip, fontSize: 16, height: 46) {

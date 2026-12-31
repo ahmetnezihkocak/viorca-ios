@@ -202,62 +202,190 @@ struct GuideView: View {
         }
     }
 
-    // MARK: - Tab 1: Duruş & El
+    // MARK: - Tab 1: Duruş & El (1:1 Android GuideView.buildPostureTab)
 
     private var postureTab: some View {
-        VStack(spacing: 14) {
-            guideCard(
-                title: "Duruş & Keman Tutuşu",
-                imageName: "guide_posture",
-                body: "Omuzlarını serbest bırak, çeneyi yastığa ağırlıkla yerleştir. Kemanın sapı sol avuç içine gömülmeden başparmak ve işaret parmağı tabanında dengelenmeli."
+        VStack(spacing: 12) {
+            GuideHeroCard(imageName: "guide_posture", badgeText: "3D REHBER  ·  TEMEL DURUŞ")
+
+            GuideStepCard(
+                heading: "Temel Duruş ve Keman Yerleşimi",
+                lead: "Doğru duruş omuz ve boyun yorgunluğunu önler; yayın kendiliğinden düz çekilmesini sağlar.",
+                steps: [
+                    ("Ayak ve Gövde Dengesi", "Ayaklar omuz genişliğinde açık olsun; sol ayak hafif önde durabilir. Ağırlığını iki ayağa eşit dağıt, dizleri kilitleme ve omurgayı dik ama rahat tut."),
+                    ("Köprücük Kemiği & Omuzluk", "Kemanı omuzun tepesine değil sol köprücük kemiğinin üzerine yerleştir. Omuzluğu boynunun uzunluğuna göre ayarla; sol omzunu yukarı kaldırarak kemanı sıkıştırma."),
+                    ("35°–45° Keman Açısı & Salyangoz", "Kemanın yüzünü yaklaşık 35°–45° sola çevir ve salyangozu yere paralel (burun hizasında) tut. Keman aşağı düşerse yay köprüden kayıp klavyeye doğru kaçar."),
+                    ("Ayna ile Gevşeklik Kontrolü", "İlk hafta günde 2 dakika ayna karşısında çal. Çeneni hafifçe çeneliğe bırak, sol elini bıraktığında bile kemanın kısa süre dengede kalabildiğini hisset.")
+                ]
             )
-            guideCard(
-                title: "Sol El & Parmak Açısı",
-                imageName: "guide_lefthand",
-                body: "Bileği düz tut, parmak uçlarını yuvarlak şekilde tele bas. Boş tel (0) dışında parmaklar teli köprü yönünde kaydırmadan temiz basmalı."
+
+            GuideDoDontCard(
+                heading: "Sık Yapılan Hatalar → Doğrusu",
+                pairs: [
+                    ("Sol omzu yukarı çekip kemanı boyunla sıkıştırmak", "Omuzlar aynı yatay hizada ve tamamen gevşek kalmalı; yüksekliği omuzluk tamamlar."),
+                    ("Keman salyangozunun yere doğru sarkması", "Salyangozu hafif yukarıda ve yere paralel tut; böylece ses daha dolgun çıkar."),
+                    ("Çeneyi aşırı bastırarak boynu kasmak", "Çene sadece başın doğal ağırlığıyla çeneliğe oturur; sıkma hissi olmamalı.")
+                ]
             )
-            LuthierCard(featured: false, padding: 16) {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("Keman Bakımı & Hazırlık Kontrol Listesi")
-                        .font(.system(size: 16, weight: .bold, design: .serif))
+
+            GuideHeroCard(imageName: "guide_lefthand", badgeText: "3D REHBER  ·  SOL EL & 1. POZİSYON")
+                .padding(.top, 4)
+
+            GuideStepCard(
+                heading: "Sol El, Bilek ve 1. Pozisyon Kalıbı",
+                lead: "Temiz entonasyon için sol el kemanı taşımaz; sadece parmak uçlarıyla tellere hafifçe dokunur.",
+                steps: [
+                    ("Düz Bilek Kuralı", "Sol bileğini ne dışa şişir ne de içe bükerek kemanın sapına daya. Ön kolun sırtı ile elin sırtı tek ve doğal bir çizgi oluşturmalı."),
+                    ("Başparmak & Hava Boşluğu", "Başparmağını sapın yan tarafına, işaret parmağının (1) karşısına yakın bir noktaya yumuşakça daya. Sapın altında başparmak kökü ile avuç arasında küçük bir üçgen hava boşluğu kalsın."),
+                    ("Kavisli Parmak Uçları & Hafif Basınç", "Parmaklarını köprü gibi kıvrık tut ve teli tırnak dibindeki etli uçla bas. Teli tahtaya ezme; sesin cızırdamadığı en hafif basınç hız ve vibrasyon kazandırır."),
+                    ("4. Parmak (Serçe) Uzanışı", "Serçe parmak kısa olduğu için sol dirseği biraz gövdenin altına (sağa) döndür. Bu küçük dönüş 4. parmağa zahmetsiz erişim verir.")
+                ]
+            )
+
+            FingerboardMapInteractiveView()
+
+            GuideGlossaryCard(
+                heading: "Viorca 1. Pozisyon Konum Sözlüğü",
+                items: [
+                    ("0", "Boş tel — parmak basılmaz; akordun doğruluğunu kontrol et."),
+                    ("Geri 1", "1. parmağı üst eşiğe yaklaştır (La'da Sib4, Mi'de Fa5)."),
+                    ("Kapalı 2", "2. parmağı 1. parmağa bitişik bas (yarım ses aralığı)."),
+                    ("2–3 Yakın", "Temel Majör kalıp: 2. ve 3. parmaklar birbirine bitişik."),
+                    ("İleri 3", "3. parmağı köprüye doğru yarım ses kaydırarak bas."),
+                    ("4 Serçe", "Boş telle aynı sesi verir; temizliği bir sonraki boş telle eşle.")
+                ]
+            )
+
+            GuideStepCard(
+                heading: "3. Pozisyon & Vibrato'ya Giriş",
+                lead: "Orta seviye eserler (ör. Vivaldi İlkbahar) için elini 1. pozisyondan yukarı güvenle kaydırma ve sese canlılık katma.",
+                steps: [
+                    ("3. Pozisyon Referansı (1 = Eski 3)", "1. parmağını, 1. pozisyonda 3. parmağın bastığı yere kaydır. La telinde 1. parmak artık Re5 verir; bunu boş Re teliyle oktav olarak doğrulayabilirsin."),
+                    ("Avuç Kökü Keman Omzuna Dokunur", "3. pozisyonda sol elinin tabanı keman gövdesinin omzuna hafifçe temas eder. Bu doğal temas elinin mesafeyi ezberlemesini kolaylaştırır."),
+                    ("Hafif Kaydırma (Shift) Kuralı", "Pozisyon değiştirirken parmak basıncını %50 azalt, başparmak ve parmağı tek parça halinde kaydır. Sapı sıkmak geçişi sertleştirir."),
+                    ("Bilekten Vibrato (~ ~)", "Önce 3. parmakta çalış: parmak ucunu perdeden kaydırmadan bileği geriye (hafif pes) ve tekrar hedef sese düzenli salınımla hareket ettir.")
+                ]
+            )
+
+            GuideStepCard(
+                heading: "Keman Bakımı & Hazırlık Kontrol Listesi",
+                lead: "Temiz ses ve uzun ömürlü enstrüman için her çalışma öncesi ve sonrası 1 dakikalık rutin.",
+                steps: [
+                    ("Yay Gerginliği (1 Kalem Payı)", "Çalmadan önce topuk vidasını saat yönünde çevirerek çubuk ile kıllar arasında ~7–8 mm (bir kurşun kalem kalınlığı) boşluk bırak. Çaldıktan sonra mutlaka gevşet."),
+                    ("Reçine Kullanımı", "Yeni yaya 10–15 uzun geçiş reçine sür; günlük kullanımda 2–3 hafif geçiş yeterlidir. Aşırı reçine sesi cızırtılı ve tozlu yapar."),
+                    ("Burgu & Fiks ile Güvenli Akort", "Küçük farkları (%10–15 cent) kuyruktaki fiks vidalarıyla ayarla. Burgu çevirirken önce hafifçe gevşet, sonra içeri doğru nazikçe bastırarak sık — ani çekiş tel koparabilir."),
+                    ("Çalma Sonrası Temizlik", "Her çalışma bitiminde tellerin ve göğüs tahtasının üzerindeki beyaz reçine tozunu kuru, yumuşak mikrofiber bezle sil; parmak yağını klavyeden al.")
+                ]
+            )
+
+            LuthierCard(featured: false, padding: 14) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Hızlı Hazırlık İşaretleme")
+                        .font(.system(size: 14.5, weight: .bold, design: .serif))
                         .foregroundColor(ViorcaTheme.gold)
                     ForEach(careItems.indices, id: \.self) { i in
                         let done = (careMask & (1 << i)) != 0
-                        Button {
-                            careMask ^= (1 << i)
-                        } label: {
+                        Button { careMask ^= (1 << i) } label: {
                             HStack(spacing: 10) {
                                 Image(systemName: done ? "checkmark.circle.fill" : "circle")
                                     .foregroundColor(done ? ViorcaTheme.green : ViorcaTheme.muted)
                                 Text(careItems[i])
-                                    .font(.system(size: 13.5))
+                                    .font(.system(size: 12.8))
                                     .foregroundColor(done ? ViorcaTheme.muted : ViorcaTheme.ivory)
                                     .strikethrough(done)
                                     .multilineTextAlignment(.leading)
                                 Spacer()
                             }
-                            .padding(.vertical, 3)
+                            .padding(.vertical, 2)
                         }
                         .buttonStyle(.plain)
                     }
                 }
             }
+
+            GuideCalloutCard(
+                heading: "Çalmadan Önce 2 Dakikalık Isınma & Esneme",
+                accent: ViorcaTheme.gold,
+                bodyText: "• Omuzlar: Her iki omzu yavaşça 5 kez geriye, 5 kez öne çevirip tamamen bırak.\n• Boyun: Başını sağa ve sola yumuşakça eğ; çene sıkma alışkanlığını sıfırla.\n• Bilek & Parmaklar: İki elini serbestçe silkele, parmakları tek tek hafifçe açıp kapa.\n• Dokunuş: Kemanı aldıktan sonra 10 saniye boyunca parmakları tele basmadan havada kavisli gezdir."
+            )
         }
     }
 
-    // MARK: - Tab 2: Yay & Ses
+    // MARK: - Tab 2: Yay & Ses (1:1 Android GuideView.buildBowTab)
 
     private var bowTab: some View {
-        VStack(spacing: 14) {
-            guideCard(
-                title: "Yay Tutuşu (Bow Hold)",
-                imageName: "guide_bowhold",
-                body: "Başparmak hafif bükülü şekilde topuk boşluğuna yaslanır; serçe parmak çubuğun üstünde yuvarlak denge sağlar. Tüm parmaklar esnek ve yumuşak kalmalı."
+        VStack(spacing: 12) {
+            GuideHeroCard(imageName: "guide_bowhold", badgeText: "3D REHBER  ·  YAY (ARŞE) TUTUŞU")
+
+            GuideStepCard(
+                heading: "Sağ El ve Yay (Arşe) Tutuşu",
+                lead: "İyi sesin yarısı sağ eldedir. Parmaklar yayın ağırlığını sıkmadan taşıyan esnek bir süspansiyon gibi çalışır.",
+                steps: [
+                    ("Bükülü Başparmak Dayanağı", "Sağ başparmağını topuğun (frog) altındaki girintiye hafif bükülü şekilde yerleştir. Başparmağı düz kilitleme; düz başparmak tüm eli sertleştirir."),
+                    ("Orta & Yüzük Parmak Dengesi", "Orta (2) ve yüzük (3) parmaklarını başparmağın tam karşısından topuğun üzerine yumuşakça bırak. Yayın ana dengesi bu üç noktada kurulur."),
+                    ("İşaret Parmağı & Kol Ağırlığı", "İşaret parmağını deri sargının üzerinde ikinci boğumuna yakın yatır. Gerekli sesi parmakla ezerek değil, kolun doğal ağırlığını buraya aktararak üret."),
+                    ("Yuvarlak Uçlu Serçe Parmak", "Serçe parmağı düzleştirmeden yuvarlak ucuyla sekizgen çubuğun üstüne koy. Özellikle yay topuğa gelirken yay dengesini serçe parmak korur.")
+                ]
             )
-            guideCard(
-                title: "Temas Noktası (Köprü – Klavye)",
-                imageName: "guide_bowzone",
-                body: "Yayı köprüye paralel ve sabit hızla çek. Π (çekiş / aşağı yay) topuktan uca, V (itiş / yukarı yay) uçtan topuğa doğru gider."
+
+            GuideCalloutCard(
+                heading: "Kalem Alıştırması (Yaysız · Günde 2 dk)",
+                accent: ViorcaTheme.brass,
+                bodyText: "Yayı eline almadan önce normal bir kurşun kalemle tutuşunu otomatikleştirebilirsin:\n• Başparmağını bükülü tut, kalemi orta ve yüzük parmakla kavra.\n• Yuvarlak serçe parmağını kalemin üstüne koyup kalemi 5 kez yukarı-aşağı kaldır.\n• Bileğin ve parmakların kasılmadan kalemin dengede kaldığını gör."
+            )
+
+            GuideHeroCard(imageName: "guide_bowzone", badgeText: "3D REHBER  ·  TEMAS NOKTASI & BÖLGELER")
+                .padding(.top, 4)
+
+            BowPaceTrainerCardView()
+
+            SoundDiagnosticCardView { lessonTitle in
+                if let found = songs.first(where: { $0.title == lessonTitle }) {
+                    stopTimerAndFlush()
+                    onSelectSong(found)
+                }
+            }
+
+            GuideStepCard(
+                heading: "Temas Noktası, 3 Yay Bölgesi ve Tel Seviyeleri",
+                lead: "Temiz ve parlak keman sesi için yayın köprüye paralel çizgide ve doğru hız–ağırlık dengesinde akması gerekir.",
+                steps: [
+                    ("Köprüye Paralel 90° Ses Koridoru", "Yayın kıllarını köprü ile klavye ucunun tam ortasındaki koridorda, tellere 90° dik tut. Köprüye yaklaştıkça ses güçlenir, klavyeye yaklaştıkça yumuşar."),
+                    ("3 Temel Yay Bölgesi", "Topuk (ağır, kısa vurgular), Orta (rahat ritim ve dur-kalk etütleri) ve Uç (hafif, uzun bağlı cümleler). Başlangıçta tam yayın ortasından başla."),
+                    ("Sağ Dirsek Tel Seviyeleri", "Tel değiştirirken yalnızca bileği değil tüm sağ kolu dirsekten kaldırıp indir. SOL teli en yüksek dirsek seviyesi, Mİ teli ise en alçak seviyedir."),
+                    ("Hız × Ağırlık × Temas Dengesi", "Yavaş çektiğinde hafif ağırlıkla köprüye biraz yaklaş; hızlı çektiğinde ağırlığı azaltıp merkeze dön. İki parametre değişmeden tekini zorlamak tonu bozar.")
+                ]
+            )
+
+            GuideDoDontCard(
+                heading: "Ses Sorunları & Hızlı Çözüm",
+                pairs: [
+                    ("Cızırtılı / ezilen ses → Çok baskı veya yavaş yay", "Kol ağırlığını azalt, yayı biraz daha hızlı ve köprü–klavye ortasından çek."),
+                    ("Havalı / fısıltılı ses → Çok az baskı veya klavyeye kayma", "Yayı köprüye doğru 1 cm kaydır ve işaret parmağıyla hafif doğal ağırlık ver."),
+                    ("Komşu tele çarpma → Sabit kalmayan dirsek açısı", "Çalacağın tek telin açısında dirseğini sabitle; önce boş telde tel geçişi çalış.")
+                ]
+            )
+
+            GuideGlossaryCard(
+                heading: "Temel Yay Teknikleri & İfade Sözlüğü",
+                items: [
+                    ("Détaché", "Her nota ayrı, pürüzsüz ve kesintisiz yay değişimiyle çalınır."),
+                    ("Legato (╰▸)", "Tek yay çekişinde iki veya daha fazla notayı yumuşakça bağlama."),
+                    ("Staccato", "Yayın ortasında kısa ve net dur-kalk vurgulu artikülasyon."),
+                    ("p · mf · f", "Gürlük kontrolü: ağırlık + köprüye yakınlık + yay hızı dengesi."),
+                    ("Vibrato (~ ~)", "Sabit parmak ucunda bilekten geriye–öne yumuşak salınım (önce 3. parmak).")
+                ]
+            )
+
+            GuideStepCard(
+                heading: "Keman & Yay Bakım Rehberi",
+                lead: "Düzenli küçük bakım, kemanının tonunu ve yayının dengesini yıllarca korur.",
+                steps: [
+                    ("Çalım Bitince Yay Vidasını Gevşet", "Çubuğun doğal kavisi bozulmasın diye her çalışma sonunda yay kıllarını hafifçe gevşet."),
+                    ("Ölçülü Reçine Kullan", "Günde 2–3 hafif sürüş yeterlidir; fazla reçine tellerde beyaz toz ve cızırtı yapar."),
+                    ("Reçine Tozunu Mikrofiber Bezle Sil", "Her çalışmadan sonra telleri, köprü çevresini ve verniği kuru, yumuşak bezle nazikçe temizle."),
+                    ("Nem (%40–60) ve Sıcaklık Koruması", "Kemanı kalorifer, güneş ışığı veya soğuk araç içinde bırakma; her zaman kutusunda sakla.")
+                ]
             )
         }
     }
@@ -617,16 +745,13 @@ struct GuideView: View {
             }
         }
         .contentShape(Rectangle())
-        .gesture(
-            DragGesture(minimumDistance: 0)
-                .onEnded { val in
-                    let idx = Int((val.location.x - 39) / 50)
-                    if staffNotes.indices.contains(idx) {
-                        tappedNoteIdx = idx
-                        violin.playNote(midi: staffNotes[idx].midi, duration: 0.95)
-                    }
-                }
-        )
+        .onTapGesture { location in
+            let idx = Int((location.x - 39) / 50)
+            if staffNotes.indices.contains(idx) {
+                tappedNoteIdx = idx
+                violin.playNote(midi: staffNotes[idx].midi, duration: 0.95)
+            }
+        }
     }
 
     private var durationLegendCanvas: some View {
