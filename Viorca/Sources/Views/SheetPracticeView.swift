@@ -413,7 +413,8 @@ struct SheetPracticeView: View {
                 // Dark ebony wood fingerboard background
                 ctx.fill(Path(roundedRect: CGRect(x: left, y: topY - 4, width: boardW, height: size.height - 24), cornerRadius: 8),
                          with: .linearGradient(Gradient(colors: [Color(hex: 0x261B15), Color(hex: 0x160F0B)]),
-                                               startPoint: .top, endPoint: .bottom))
+                                               startPoint: CGPoint(x: left, y: topY - 4),
+                                               endPoint: CGPoint(x: left, y: size.height - 10)))
 
                 // Nut bar (0 open position)
                 ctx.fill(Path(CGRect(x: left, y: topY - 4, width: 5, height: size.height - 24)),
