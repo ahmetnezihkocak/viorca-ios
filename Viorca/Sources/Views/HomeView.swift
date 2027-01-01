@@ -85,7 +85,7 @@ struct HomeView: View {
                     .font(.system(size: 27, weight: .bold, design: .serif))
                     .foregroundColor(ViorcaTheme.ivory)
                     .shadow(color: .black.opacity(0.7), radius: 4, x: 0, y: 1)
-                Text("Türkçe keman çalışma stüdyosu  ·  v1.3.0")
+                Text("Türkçe keman çalışma stüdyosu  ·  v1.3.1")
                     .font(.system(size: 12.5))
                     .foregroundColor(ViorcaTheme.dim)
                     .shadow(color: .black.opacity(0.65), radius: 3, x: 0, y: 1)

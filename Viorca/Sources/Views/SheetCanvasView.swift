@@ -984,7 +984,7 @@ struct SheetCanvasView: View {
                 ctx.stroke(ul, with: .color(ink), lineWidth: 2.0)
             }
             if !note.position.isEmpty {
-                EngravingGlyphs.drawPosBadge(ctx: &ctx, cx: cx, y0: 125, y1: 136, text: note.position, dark: note.position == "Kapalı", ink: ink)
+                EngravingGlyphs.drawPosBadge(ctx: &ctx, cx: cx, y0: 125, y1: 136, text: note.position, dark: false, ink: ink)
             }
         }
         EngravingGlyphs.drawBeatPill(ctx: &ctx, cx: cx, y0: 139, y1: 151, beats: note.beats, maxHW: (cellW - 7) * 0.5, active: isAct, ink: note.midi > 0 ? ink : ViorcaTheme.ink)
@@ -1018,7 +1018,7 @@ struct SheetCanvasView: View {
                 ctx.stroke(ul, with: .color(ink), lineWidth: 2.2)
             }
             if !note.position.isEmpty {
-                EngravingGlyphs.drawPosBadge(ctx: &ctx, cx: cx, y0: 74, y1: 86, text: note.position, dark: note.position == "Kapalı", ink: ink)
+                EngravingGlyphs.drawPosBadge(ctx: &ctx, cx: cx, y0: 74, y1: 86, text: note.position, dark: false, ink: ink)
             }
         }
         EngravingGlyphs.drawBeatPill(ctx: &ctx, cx: cx, y0: 90, y1: 103, beats: note.beats, maxHW: (cellW - 7) * 0.5, active: isAct, ink: note.midi > 0 ? ink : ViorcaTheme.ink)

@@ -252,7 +252,7 @@ struct SheetPracticeView: View {
         .alert("Ders Rehberi", isPresented: $showHelpAlert) {
             Button("Anladım", role: .cancel) {}
         } message: {
-            Text("Kalından inceye teller: SOL · RE · LA · Mİ\nRenkli mod: SOL Kırmızı · RE Mavi · LA Yeşil · Mİ Mor\n\n0 Boş tel · 1 İşaret · 2 Orta · 3 Yüzük · 4 Serçe\n~ ~ Vibrato · ╰▸ Bağlı/kaydırma geçişi\nvr: Vuruş süresi (1 vr = tam, 0,5 vr = yarım)\n\nUzun basarak A–B döngüsü kurabilirsin.")
+            Text("Kalından inceye teller: SOL · RE · LA · Mİ\nRenkli mod: SOL Kırmızı · RE Mavi · LA Yeşil · Mİ Mor\n\n0 Boş tel · 1 İşaret · 2 Orta · 3 Yüzük · 4 Serçe\nGeri: 1. veya 2. parmağı üst eşiğe yaklaştır · İleri: 3. parmağı köprüye kaydır\n~ ~ Vibrato · ╰▸ Bağlı/kaydırma geçişi\nvr: Vuruş süresi (1 vr = tam, 0,5 vr = yarım)\n\nUzun basarak A–B döngüsü kurabilirsin.")
         }
         .alert("Keman Kaydı", isPresented: $showTrackNotice) {
             Button("Tamam", role: .cancel) {}

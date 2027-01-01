@@ -145,7 +145,7 @@ struct SplashView: View {
                             .opacity(subIn * exitFade)
                             .position(x: w * 0.5, y: titleY + 80)
 
-                        Text("SOL  ·  RE  ·  LA  ·  Mİ    ·    v1.3.0")
+                        Text("SOL  ·  RE  ·  LA  ·  Mİ    ·    v1.3.1")
                             .font(.system(size: 11))
                             .foregroundColor(Color(hex: 0xD2C2AD))
                             .opacity(0.65 * subIn * exitFade)

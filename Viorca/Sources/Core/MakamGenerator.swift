@@ -20,17 +20,17 @@ enum MakamGenerator {
             .init(midi: 74, step: 8, name: "Re5", hand: "LA · 3"),
             .init(midi: 76, step: 9, name: "Mi5", hand: "Mİ · 0"),
             .init(midi: 77, step: 10, name: "Fa5", hand: "Mİ · 1 Geri"),
-            .init(midi: 79, step: 11, name: "Sol5", hand: "Mİ · 2 Kapalı"),
+            .init(midi: 79, step: 11, name: "Sol5", hand: "Mİ · 2 Geri"),
             .init(midi: 81, step: 12, name: "La5", hand: "Mİ · 3")
         ],
         [
             .init(midi: 69, step: 5, name: "La4", hand: "LA · 0"),
             .init(midi: 71, step: 6, name: "Si4", hand: "LA · 1"),
-            .init(midi: 72, step: 7, name: "Do5", hand: "LA · 2 Kapalı"),
+            .init(midi: 72, step: 7, name: "Do5", hand: "LA · 2 Geri"),
             .init(midi: 74, step: 8, name: "Re5", hand: "LA · 3"),
             .init(midi: 76, step: 9, name: "Mi5", hand: "Mİ · 0"),
             .init(midi: 77, step: 10, name: "Fa5", hand: "Mİ · 1 Geri"),
-            .init(midi: 79, step: 11, name: "Sol5", hand: "Mİ · 2 Kapalı"),
+            .init(midi: 79, step: 11, name: "Sol5", hand: "Mİ · 2 Geri"),
             .init(midi: 81, step: 12, name: "La5", hand: "Mİ · 3")
         ],
         [
@@ -46,11 +46,11 @@ enum MakamGenerator {
         [
             .init(midi: 69, step: 5, name: "La4", hand: "LA · 0"),
             .init(midi: 71, step: 6, name: "Si4", hand: "LA · 1"),
-            .init(midi: 72, step: 7, name: "Do5", hand: "LA · 2 Kapalı"),
+            .init(midi: 72, step: 7, name: "Do5", hand: "LA · 2 Geri"),
             .init(midi: 74, step: 8, name: "Re5", hand: "LA · 3"),
             .init(midi: 76, step: 9, name: "Mi5", hand: "Mİ · 0"),
             .init(midi: 78, step: 10, name: "Fa#5", hand: "Mİ · 1"),
-            .init(midi: 79, step: 11, name: "Sol5", hand: "Mİ · 2 Kapalı"),
+            .init(midi: 79, step: 11, name: "Sol5", hand: "Mİ · 2 Geri"),
             .init(midi: 81, step: 12, name: "La5", hand: "Mİ · 3")
         ]
     ]

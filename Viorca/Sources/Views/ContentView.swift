@@ -140,7 +140,7 @@ struct ContentView: View {
 
                     LuthierCard(featured: false, padding: 14) {
                         VStack(alignment: .leading, spacing: 8) {
-                            Text("Viorca iOS  ·  v1.3.0 (Build 8)")
+                            Text("Viorca iOS  ·  v1.3.1 (Build 9)")
                                 .font(.headline)
                                 .foregroundColor(ViorcaTheme.ivory)
                             Text("Ücretsiz, reklamsız ve çevrimdışı çalışabilen keman çalışma stüdyosu (\(songs.count) içerik).")

@@ -69,17 +69,17 @@ struct GuideView: View {
               desc: "Dört telde de kavisli parmak uçlarıyla doğru basış ve 2–3 bitişik (yarım ses) kalıbını oturtma.",
               criteria: "Geçiş ölçütü: Viorca Alıştırma modunda her telde hatasız 0–4–0 iniş çıkış.",
               lessonTitles: ["La teli · 0–4 parmak", "Re teli · 0–4 parmak", "Sol teli · 0–4 parmak", "Mi teli · 0–4 parmak"]),
-        .init(id: 3, kicker: "3. HAFTA", title: "Konumlar (Kapalı / Geri), 4. Parmak & Gam",
-              desc: "Bemol (Geri 1) ve doğal (Kapalı 2) parmak ayrımlarını netleştirip 4. parmağı boş telle eşleme.",
+        .init(id: 3, kicker: "3. HAFTA", title: "Konumlar (Geri 1 / Geri 2), 4. Parmak & Gam",
+              desc: "Bemol (Geri 1) ve doğal (Geri 2) parmak ayrımlarını netleştirip 4. parmağı boş telle eşleme.",
               criteria: "Geçiş ölçütü: Re Majör gamda Fa# ve Do# seslerinin ibrede yeşil kalması.",
-              lessonTitles: ["Kapalı 2. parmak · Re & La", "Geri 1. parmak · Sib & Fa", "4. parmak · Boş tel eşleme", "Re Majör gam (1 oktav)"]),
+              lessonTitles: ["Geri 2. parmak · Re & La", "Geri 1. parmak · Sib & Fa", "4. parmak · Boş tel eşleme", "Re Majör gam (1 oktav)"]),
         .init(id: 4, kicker: "4. HAFTA", title: "Makamlar, Bağlı Geçiş & İlk Eserler",
               desc: "Türk müziği geçişlerini (1→0 bağlı kaydırma), Sarı Gelin melodisini ve gerçek solo keman eşliğini birleştirme.",
               criteria: "Geçiş ölçütü: Sarı Gelin ve Bach Menuet I'de ritmi koparmadan baştan sona akış.",
               lessonTitles: ["Uşşak dizisi (La karar)", "Bağlı geçiş etüdü (1→0)", "Sarı Gelin", "Bach · Partita No. 3 Menuet I (Solo Kayıt)"]),
         .init(id: 5, kicker: "5. HAFTA  ·  ORTA SEVİYE", title: "Hicaz & Rast Makamı, Noktalı Ritimler",
               desc: "Artık ikili (Sib–Do#) entonasyonunu, Rast dizisinde tel geçişlerini ve noktalı yay ritimlerini oturtma.",
-              criteria: "Geçiş ölçütü: Hicaz ve Rast dizilerinde geri/kapalı parmaklarda sapma < 15 sent.",
+              criteria: "Geçiş ölçütü: Hicaz ve Rast dizilerinde geri parmaklarda sapma < 15 sent.",
               lessonTitles: ["Hicaz dizisi (La karar)", "Rast dizisi (Sol karar)", "Noktalı ritim etüdü", "Üsküdar'a Gider İken"]),
         .init(id: 6, kicker: "6. HAFTA  ·  REPERTUVAR & KONSER", title: "Aksak Türküler & Vivaldi Konser Pasajı",
               desc: "9/8 aksak tartım, uzun bağlı cümleler ve Vivaldi İlkbahar ile üst pozisyonlara ilk adım.",
@@ -250,7 +250,7 @@ struct GuideView: View {
                 items: [
                     ("0", "Boş tel — parmak basılmaz; akordun doğruluğunu kontrol et."),
                     ("Geri 1", "1. parmağı üst eşiğe yaklaştır (La'da Sib4, Mi'de Fa5)."),
-                    ("Kapalı 2", "2. parmağı 1. parmağa bitişik bas (yarım ses aralığı)."),
+                    ("Geri 2", "2. parmağı geriye, 1. parmağa bitişik bas (yarım ses aralığı)."),
                     ("2–3 Yakın", "Temel Majör kalıp: 2. ve 3. parmaklar birbirine bitişik."),
                     ("İleri 3", "3. parmağı köprüye doğru yarım ses kaydırarak bas."),
                     ("4 Serçe", "Boş telle aynı sesi verir; temizliği bir sonraki boş telle eşle.")
@@ -401,7 +401,7 @@ struct GuideView: View {
         let pct = Int(Double(dailyDone + weekDone) * 100.0 / 10.0)
         let blockDescs = [
             "4 boş teli 440 Hz referansla akortla; her telde 4 yavaş tam yay çek.",
-            "Yavaş tempoda 0–4 kalıbı, kapalı 2 veya geri 1. parmak yerleşimi.",
+            "Yavaş tempoda 0–4 kalıbı, geri 1 ve geri 2. parmak yerleşimi.",
             "Günün gamını/makamını temiz entonasyonla çıkıp in; 4. parmağı boş telle eşle.",
             "Seçtiğin eserin zor 4–5 notalık bölümünü A–B döngüsüyle çalışıp eşlikle çal."
         ]

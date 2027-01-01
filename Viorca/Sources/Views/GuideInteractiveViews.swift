@@ -259,8 +259,8 @@ struct FingerboardMapInteractiveView: View {
                         ctx.fill(Path(CGRect(x: left - 3, y: topY, width: 6, height: boardH)), with: .color(ViorcaTheme.ivory.opacity(0.85)))
                         ctx.draw(Text("0").font(.system(size: 9.5, weight: .bold)).foregroundColor(ViorcaTheme.muted), at: CGPoint(x: left, y: 11))
 
-                        // Semitone columns 1..7 (covers Geri 1, 1, Kapalı 2, 2, 3, İleri 3, 4)
-                        let posLabels = ["1b", "1", "2b", "2", "3", "3#", "4"]
+                        // Semitone columns 1..7 (covers Geri 1, 1, Geri 2, 2, 3, İleri 3, 4)
+                        let posLabels = ["G1", "1", "G2", "2", "3", "İ3", "4"]
                         for semi in 1...7 {
                             let sx = left + boardW * (CGFloat(semi) / 7.5)
                             let major = (semi == 2 || semi == 4 || semi == 5 || semi == 7)
