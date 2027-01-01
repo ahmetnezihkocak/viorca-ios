@@ -1,7 +1,15 @@
 import SwiftUI
+import UIKit
+
+final class ViorcaAppDelegate: NSObject, UIApplicationDelegate {
+    func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
+        .portrait
+    }
+}
 
 @main
 struct ViorcaApp: App {
+    @UIApplicationDelegateAdaptor(ViorcaAppDelegate.self) private var appDelegate
     @StateObject private var progress = ProgressStore()
     @StateObject private var mic = MicrophoneEngine()
     @StateObject private var tone = ReferenceToneEngine()

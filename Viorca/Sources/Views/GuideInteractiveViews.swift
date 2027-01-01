@@ -7,35 +7,37 @@ struct GuideHeroCard: View {
     let badgeText: String
 
     var body: some View {
-        GeometryReader { geo in
-            ZStack(alignment: .topLeading) {
-                if let uiImg = BundleAssets.image(imageName, ext: "jpg") {
-                    Image(uiImage: uiImg)
-                        .resizable()
-                        .scaledToFill()
-                        .frame(width: geo.size.width, height: geo.size.height)
-                        .clipped()
-                }
-                LinearGradient(
-                    colors: [Color(hex: 0x16100C, alpha: 0.48), .clear, Color(hex: 0x16100C, alpha: 0.42)],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-                Text(badgeText)
-                    .font(.system(size: 10.5, weight: .semibold))
-                    .tracking(0.9)
-                    .foregroundColor(ViorcaTheme.ivory)
-                    .padding(.horizontal, 11)
-                    .padding(.vertical, 5)
-                    .background(Color(hex: 0x1A120C, alpha: 0.80))
-                    .clipShape(Capsule())
-                    .overlay(Capsule().stroke(ViorcaTheme.brass.opacity(0.68), lineWidth: 1))
-                    .padding(11)
+        ZStack(alignment: .topLeading) {
+            if let uiImg = BundleAssets.image(imageName, ext: "jpg") {
+                Image(uiImage: uiImg)
+                    .resizable()
+                    .aspectRatio(16.0 / 9.0, contentMode: .fit)
+                    .frame(maxWidth: .infinity)
+            } else {
+                Color(hex: 0x1E1510)
+                    .aspectRatio(16.0 / 9.0, contentMode: .fit)
+                    .frame(maxWidth: .infinity)
             }
-            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(ViorcaTheme.brass.opacity(0.45), lineWidth: 1.1))
+            LinearGradient(
+                colors: [Color(hex: 0x16100C, alpha: 0.42), .clear, Color(hex: 0x16100C, alpha: 0.36)],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            Text(badgeText)
+                .font(.system(size: 10.5, weight: .semibold))
+                .tracking(0.9)
+                .foregroundColor(ViorcaTheme.ivory)
+                .padding(.horizontal, 11)
+                .padding(.vertical, 5)
+                .background(Color(hex: 0x1A120C, alpha: 0.80))
+                .clipShape(Capsule())
+                .overlay(Capsule().stroke(ViorcaTheme.brass.opacity(0.68), lineWidth: 1))
+                .padding(11)
         }
-        .frame(height: 230)
+        .aspectRatio(16.0 / 9.0, contentMode: .fit)
+        .frame(maxWidth: .infinity)
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(ViorcaTheme.brass.opacity(0.45), lineWidth: 1.1))
         .shadow(color: .black.opacity(0.35), radius: 8, x: 0, y: 4)
     }
 }
